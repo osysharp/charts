@@ -20,7 +20,7 @@ as a real table beside it or in its place.
 ```osy
 // app.osy
 app Dashboard {
-  use Osysharp.Charts@1;
+  use Osysharp.Charts@2;
   model "model/**/*.osy";
 }
 ```
@@ -85,7 +85,7 @@ category is still centred on its crosshair, which is what makes this a flip rath
 the readout lags its content by construction (109.0 against a painted 114.6), because the number describes one layout
 pass and the content may be from another.
 `Layout.TextWidth` is a pure function of the string and the font, so there is nothing to lag. The cost is that
-`ReadoutWidth` must mirror `ReadoutBody`'s lines — change one, change the other.
+`ChartCtx.ReadoutWidth` must mirror `ReadoutBody`'s lines — change one, change the other.
 
 ### The readout by keyboard
 
@@ -178,7 +178,7 @@ its column header, and which a sighted reader can select and copy.
 picture: five magnitudes that do not trend, anything a reader will want to copy out. It removes the marks and the
 legend — a legend there would be a key to colours nothing on screen is using.
 
-⚠ **The cells go through the same `Formatted(value, axis)` as the tick labels**, and the columns are titled with the
+⚠ **The cells go through the same `AxisDef.Formatted(value, axis)` as the tick labels**, and the columns are titled with the
 series' own `Label`. A second formatting path is a table that quietly disagrees with the picture above it. For the
 same reason it **follows the legend**: hide a series and its column leaves.
 
@@ -297,7 +297,7 @@ its share, because reading either off the angles is exactly what a reader cannot
 - **One `ChartCtx` carries the resolved chart.** `Chart` works out the scale, the ticks, the orientation and which
   strips to draw, packs them into one value, and hands that down. It is a parameter OBJECT and not an ambient on
   purpose: the parameter is the visible statement of what each piece depends on.
-- **`Mark.Kind` is an enum, and `IsBarKind` has no `_` arm.** Every question about a mark's kind funnels through
+- **`Mark.Kind` is an enum, and `Mark.IsBarKind` has no `_` arm.** Every question about a mark's kind funnels through
   that one switch expression, so a sixth kind fails the build at the site that must decide about it. While `Kind`
   were a string, adding a kind would be a search, and a missed site would draw wrong silently — which is why it is not.
 - **…and yet `CandleMark : Mark` is a SUBTYPE, which is not a contradiction — it is two different questions.**
@@ -323,14 +323,14 @@ call that. Nothing about the package changes, and you keep receiving its updates
 package Acme.Dashboards {
   version "1.0.0";
   model   "model/**/*.osy";
-  use Osysharp.Charts@1;
+  use Osysharp.Charts@2;
 }
 ```
 
 **Fork it.** Fork this repository into your own GitHub account or organisation, and rename the package to match —
 `package Acme.Charts` lives at `github.com/acme/charts`, because a package's owner *is* its GitHub owner. Change what
 you need, then run `osy publish`: it checks that the package compiles and the tree is clean and pushed, and creates the
-release. Apps switch with `use Acme.Charts@1;`.
+release. Apps switch with `use Acme.Charts@2;`.
 
 To work on your fork next to an app before publishing, list its directory in an `osy.workspace` file at your
 repository root; a `use` of it then resolves to your local copy instead of a release.
@@ -342,11 +342,11 @@ It is pure Osy# — there is nothing to build. A fork is edited and published as
 | file | what it is |
 |---|---|
 | `theme.osy` | the kit's opening argument, and its design tokens — the series (led by the accent, then the eight validated hues), the chart's surface/ink/grid and readout as theme tokens, type sizes, motion and layer |
-| `vocabularies.osy` | the shapes an author fills (`Mark`, `CandleMark`, `AxisDef`, `Annotation`, `LegendDef`, `TableDef`) and the config records a call site writes (`Line`/`Area`/`Column`/`Bar`/`Scatter`/`Candle`/`Axis`/`Legend`/`Table`/`Rule`/`Band`/`Note`) |
-| `scale.osy` | the arithmetic — the shared value scale, round-number ticks, tick labels, palette slots, and the point lists a `Path` is drawn from |
+| `MarkKind.osy`, `Mark.osy`, `CandleMark.osy`, `AxisSide.osy`, `AxisUnit.osy`, `AnnotationKind.osy`, `Annotation.osy`, `LegendPos.osy`, `LegendDef.osy`, `AxisDef.osy`, `Line.osy`, `Area.osy`, `Column.osy`, `Bar.osy`, `Scatter.osy`, `Candle.osy`, `ChartChrome.osy`, `TablePos.osy`, `TableDef.osy`, `Rule.osy`, `Band.osy`, `Note.osy`, `Marker.osy`, `Axis.osy`, `ChartCtx.osy` | the shapes an author fills (`Mark`, `CandleMark`, `AxisDef`, `Annotation`, `LegendDef`, `TableDef`) and the config records a call site writes (`Line`/`Area`/`Column`/`Bar`/`Scatter`/`Candle`/`Axis`/`Legend`/`Table`/`Rule`/`Band`/`Note`) |
+| `Mark.osy`, `ChartScale.osy`, `AxisDef.osy`, `Annotation.osy` | the arithmetic — the shared value scale, round-number ticks, tick labels, palette slots, and the point lists a `Path` is drawn from |
 | `Chart.osy` | the `Chart` component itself, plus the value and category axes |
 | `Plot.osy` | the plot area — gridlines, every drawn mark (columns, bars, candles, dots, lines, areas, stacks) and the annotation layers |
-| `Hover.osy` | the hover band: the crosshair and the readout |
+| `HoverBand.osy`, `HoverCell.osy`, `KeyMark.osy`, `Crosshair.osy`, `Readout.osy`, `ReadoutBody.osy`, `Mark.osy`, `ChartCtx.osy` | the hover band: the crosshair and the readout |
 | `Legend.osy` | the legend, and the hidden-series set a toggle flips |
 | `Pie.osy` | the `Pie`/donut sibling component and its slice geometry |
 | `Table.osy` | the same data as a real `role: Grid` — below the chart or instead of it |

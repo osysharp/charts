@@ -1,0 +1,12 @@
+namespace Osysharp.Charts;
+
+/// A LABELLED POINT at one category and one value — "the release landed here", "this is the outlier".
+///
+///     Note(category: "Apr", value: 61000.0, label: "v2 launch");
+///
+/// The label picks its own side. It sits to the right of the dot unless it would not fit there, measured with
+/// `Layout.TextWidth` against the plot's real width, so a note on the last category flips to the left instead of
+/// being clipped by the plot edge. The category index alone cannot decide this: "v2 launch" and
+/// "Q3 reforecast complete" need different amounts of room at the same position.
+[AllowAnonymous] component Note(string category, double value, string label, string? color = null,
+                                AnnotationKind kind = AnnotationKind.Note) : Annotation;

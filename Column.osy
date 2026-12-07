@@ -1,0 +1,4 @@
+namespace Osysharp.Charts;
+
+/// Vertical bars from a single baseline — magnitude by category, the most-read chart there is.
+[AllowAnonymous] component Column(string label, double[] values, string? color = null, MarkKind kind = MarkKind.Column) : Mark;

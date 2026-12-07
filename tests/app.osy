@@ -3,5 +3,5 @@
 app ChartKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
-  use Osysharp.Charts@1;
+  use Osysharp.Charts@2;
 }

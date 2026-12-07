@@ -1,0 +1,574 @@
+# restructure.plan — Osysharp.Charts
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 146 declarations: 81 given a home (0 as instance members, 0 beside their type), 0 tied, 1 with no home, 64 stay.
+# names: 17 renamed, 0 need a name, 64 keep theirs.
+
+## dependents — 8 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/harbour                 app
+../../admin                        app
+../../demo/chart-demo              app
+../../demo/design-audit/analytics  app
+../reports                         package
+../reports/tests                   app
+../ui-looks/tests                  app
+../work-queues-reports/tests       app
+
+## docs — 4 pages read, 46 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/project/package.md
+../../Docs/reference/types/use.md
+../../Docs/reference/ui/chart-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:33
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:45
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:50
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:300
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:1282
+# left untouched, does not parse as Osy#: ../../Docs/reference/types/use.md:37
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/chart-kit.md:45
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:10: AnnotationLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:12: AnnotationLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:14: AnnotationLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:24: BandLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:25: BandLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:26: Formatted
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:27: BandLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:29: BandLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:31: BandLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:34: CandleLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:35: CandleLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:36: CandleLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:38: CandleLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:39: CandleLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:41: CandleLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:42: Formatted
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:43: CandleLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:56: ColumnTitle
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:57: ColumnTitle
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:59: ColumnTitle
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:78: TickLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:79: TickLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:7: AnnotationLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:81: TickLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:83: TickLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:85: TickLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Charts.osy:8: AnnotationLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:10: AnnotationLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:12: AnnotationLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:14: AnnotationLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:24: BandLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:25: BandLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:26: Formatted
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:27: BandLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:29: BandLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:31: BandLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:34: CandleLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:35: CandleLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:36: CandleLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:38: CandleLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:39: CandleLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:41: CandleLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:42: Formatted
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:43: CandleLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:56: ColumnTitle
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:57: ColumnTitle
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:59: ColumnTitle
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:78: TickLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:79: TickLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:7: AnnotationLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:81: TickLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:83: TickLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:85: TickLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Charts.osy:8: AnnotationLabel
+
+## homes — name, kind, home, as; why; how many references name it
+AnnotationLabel         function  -> Annotation          static              # pinned · 2 references in 1 file
+AnnotationPct           function  -> Annotation          static              # pinned · 4 references in 1 file
+AnySide                 function  -> AxisDef             static              # pinned · 1 reference in 1 file
+ArcSteps                function  -> SliceDef            static              # pinned · 1 reference in 1 file
+AreaPointsOf            function  -> ChartScale          static              # pinned · 1 reference in 1 file
+Ascending               function  -> AxisDef             static              # pinned · 1 reference in 1 file
+AxisUnitStep            function  -> AxisDef             static              # pinned · 2 references in 2 files
+BandHi                  function  -> Annotation          static              # pinned · 3 references in 2 files
+BandLabel               function  -> Annotation          static              # pinned · 2 references in 1 file
+BandLo                  function  -> Annotation          static              # pinned · 3 references in 2 files
+BarMarks                function  -> Mark                static              # pinned · 2 references in 1 file
+BarPct                  function  -> ChartScale          static              # pinned · 8 references in 1 file
+BodyOf                  function  -> AxisDef             static              # pinned · 2 references in 1 file
+CandleLabel             function  -> Mark                static              # pinned · 1 reference in 1 file
+CategoryIndex           function  -> Annotation          static              # pinned · 4 references in 2 files
+CellValue               function  -> Mark                static              # pinned · 1 reference in 1 file
+ColorOf                 function  -> Mark                static              # pinned · 12 references in 3 files
+ColumnCount             function  -> Mark                static              # pinned · 3 references in 1 file
+ColumnIndex             function  -> Mark                static              # pinned · 2 references in 1 file
+ColumnTitle             function  -> Mark                static              # pinned · 1 reference in 1 file
+FloorOf                 function  -> Mark                static              # pinned · 1 reference in 1 file
+FloorValuesOf           function  -> Mark                static              # pinned · 1 reference in 1 file
+Formatted               function  -> AxisDef             static              # pinned · 18 references in 4 files
+HasKind                 function  -> Annotation          static              # pinned · 4 references in 1 file
+IndexOfMark             function  -> Mark                static              # pinned · 2 references in 1 file
+IsBarKind               function  -> Mark                static              # pinned · 11 references in 2 files
+IsHidden                function  -> LegendDef           static              # pinned · 2 references in 2 files
+IsHorizontal            function  -> Mark                static              # pinned · 1 reference in 1 file
+LabelStep               function  -> AxisDef             static              # pinned · 1 reference in 1 file
+LegendOf                function  -> LegendDef           static              # pinned · 1 reference in 1 file
+MarkLabel               function  -> Mark                static              # pinned · 9 references in 1 file
+MarkerLabelGap          function  -> MarkerPlace         static              # pinned · 2 references in 1 file
+MarkerLabelWidth        function  -> MarkerPlace         static              # pinned · 1 reference in 1 file
+MarkerLinesAt           function  -> MarkerPlace         static              # pinned · 3 references in 1 file
+MarkerPlaces            function  -> MarkerPlace         static              # pinned · 1 reference in 1 file
+MarkerWords             function  -> MarkerPlace         static              # pinned · 2 references in 1 file
+MarkersAt               function  -> MarkerPlace         static              # pinned · 2 references in 1 file
+MaxOf                   function  -> Mark                static              # pinned · 1 reference in 1 file
+MaxStackedOf            function  -> Mark                static              # pinned · 1 reference in 1 file
+MinOf                   function  -> Mark                static              # pinned · 1 reference in 1 file
+NiceStep                function  -> AxisDef             static              # pinned · 1 reference in 1 file
+OfKind                  function  -> Annotation          static              # pinned · 6 references in 2 files
+OffScale                function  -> Annotation          static              # pinned · 2 references in 1 file
+PaletteSlot             function  -> Mark                static              # pinned · 3 references in 2 files
+PercentOf               function  -> ChartScale          static              # pinned · 9 references in 2 files
+PlotSpace               function  -> ChartScale          static              # pinned · 4 references in 1 file
+PointsOf                function  -> ChartScale          static              # pinned · 2 references in 2 files
+ReadoutLine             function  -> Mark                static              # pinned · 3 references in 1 file
+ReadoutWidth            function  -> ChartCtx            static              # pinned · 1 reference in 1 file
+ReadoutWords            function  -> ChartCtx            static              # pinned · 3 references in 1 file
+ScaleTop                function  -> AxisDef             static              # pinned · no references
+SegmentPct              function  -> ChartScale          static              # pinned · 4 references in 1 file
+SharePct                function  -> SliceDef            static              # pinned · 2 references in 1 file
+SliceColor              function  -> SliceDef            static              # pinned · 2 references in 1 file
+SlicePct                function  -> ChartScale          static              # pinned · 8 references in 1 file
+SlicePoints             function  -> SliceDef            static              # pinned · 1 reference in 1 file
+SliceText               function  -> SliceDef            static              # pinned · 2 references in 1 file
+SliceTotal              function  -> SliceDef            static              # pinned · 4 references in 1 file
+SlotCount               function  -> Mark                static              # pinned · 9 references in 1 file
+SlotOf                  function  -> Mark                static              # pinned · 12 references in 3 files
+SlotPct                 function  -> ChartScale          static              # pinned · 3 references in 3 files
+StackNegative           function  -> Mark                static              # pinned · 2 references in 1 file
+StackPositive           function  -> Mark                static              # pinned · 2 references in 1 file
+StackTotal              function  -> Mark                static              # pinned · 2 references in 1 file
+StartFraction           function  -> SliceDef            static              # pinned · 1 reference in 1 file
+TickLabel               function  -> AxisDef             static              # pinned · 2 references in 2 files
+TickPct                 function  -> AxisDef             static              # pinned · 2 references in 1 file
+TickSaid                function  -> AxisDef             static              # pinned · 2 references in 1 file
+TicksBetween            function  -> AxisDef             static              # pinned · 1 reference in 1 file
+TicksOf                 function  -> AxisDef             static              # pinned · 3 references in 1 file
+Toggled                 function  -> LegendDef           static              # pinned · 1 reference in 1 file
+UnitSaid                function  -> AxisDef             static              # pinned · 1 reference in 1 file
+UnitScaleTop            function  -> AxisDef             static              # pinned · 1 reference in 1 file
+UnitStep                function  -> AxisDef             static              # pinned · 2 references in 1 file
+UnitTicksOf             function  -> AxisDef             static              # pinned · 2 references in 2 files
+UnitWord                function  -> AxisDef             static              # pinned · 3 references in 1 file
+ValueAxisOf             function  -> AxisDef             static              # pinned · 1 reference in 1 file
+ValuesLabel             function  -> ChartCtx            static              # pinned · 1 reference in 1 file
+VisibleMarks            function  -> Mark                static              # pinned · 8 references in 4 files
+WidestLabel             function  -> AxisDef             static              # pinned · 1 reference in 1 file
+ZeroPct                 function  -> ChartScale          static              # pinned · 17 references in 2 files
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+HoverBand               component -> HoverBand.osy           # from Hover.osy
+HoverCell               component -> HoverCell.osy           # from Hover.osy
+KeyMark                 component -> KeyMark.osy             # from Hover.osy
+Crosshair               component -> Crosshair.osy           # from Hover.osy
+Readout                 component -> Readout.osy             # from Hover.osy
+ReadoutBody             component -> ReadoutBody.osy         # from Hover.osy
+SliceDef                class     -> SliceDef.osy            # from Pie.osy
+MarkerPlace             class     -> MarkerPlace.osy         # from markers.osy
+MarkKind                enum      -> MarkKind.osy            # from vocabularies.osy
+Mark                    class     -> Mark.osy                # from vocabularies.osy
+CandleMark              class     -> CandleMark.osy          # from vocabularies.osy
+AxisSide                enum      -> AxisSide.osy            # from vocabularies.osy
+AxisUnit                enum      -> AxisUnit.osy            # from vocabularies.osy
+AnnotationKind          enum      -> AnnotationKind.osy      # from vocabularies.osy
+Annotation              class     -> Annotation.osy          # from vocabularies.osy
+LegendPos               enum      -> LegendPos.osy           # from vocabularies.osy
+LegendDef               class     -> LegendDef.osy           # from vocabularies.osy
+AxisDef                 class     -> AxisDef.osy             # from vocabularies.osy
+Line                    component -> Line.osy                # from vocabularies.osy
+Area                    component -> Area.osy                # from vocabularies.osy
+Column                  component -> Column.osy              # from vocabularies.osy
+Bar                     component -> Bar.osy                 # from vocabularies.osy
+Scatter                 component -> Scatter.osy             # from vocabularies.osy
+Candle                  component -> Candle.osy              # from vocabularies.osy
+ChartChrome             enum      -> ChartChrome.osy         # from vocabularies.osy
+TablePos                enum      -> TablePos.osy            # from vocabularies.osy
+TableDef                class     -> TableDef.osy            # from vocabularies.osy
+Rule                    component -> Rule.osy                # from vocabularies.osy
+Band                    component -> Band.osy                # from vocabularies.osy
+Note                    component -> Note.osy                # from vocabularies.osy
+Marker                  component -> Marker.osy              # from vocabularies.osy
+Axis                    component -> Axis.osy                # from vocabularies.osy
+ChartCtx                class     -> ChartCtx.osy            # from vocabularies.osy
+
+## stays
+Annotation              class     # a class the plan gives members stays its own type
+AnnotationBands         component # a type of its own
+AnnotationKind          enum      # an enum keeps its name and place (it may type a stored field)
+AnnotationMarks         component # a type of its own
+Area                    component # a type of its own
+Axis                    component # a type of its own
+AxisDef                 class     # a class the plan gives members stays its own type
+AxisSide                enum      # an enum keeps its name and place (it may type a stored field)
+AxisUnit                enum      # an enum keeps its name and place (it may type a stored field)
+Band                    component # a type of its own
+Bar                     component # a type of its own
+Bars                    component # a type of its own
+Candle                  component # a type of its own
+CandleMark              class     # kept a type of its own: your `keep` line
+Candles                 component # a type of its own
+CategoryAxis            component # a type of its own
+CategoryAxisV           component # a type of its own
+Chart                   component # a type of its own
+ChartBody               component # a type of its own
+ChartChrome             enum      # an enum keeps its name and place (it may type a stored field)
+ChartCtx                class     # a class the plan gives members stays its own type
+ChartLegend             component # a type of its own
+ChartScale              class     # a class with behaviour stays its own type
+ChartTable              component # a type of its own
+Column                  component # a type of its own
+Columns                 component # a type of its own
+Crosshair               component # a type of its own
+Dots                    component # a type of its own
+HoverBand               component # a type of its own
+HoverCell               component # a type of its own
+KeyMark                 component # a type of its own
+Legend                  component # a type of its own
+LegendDef               class     # a class the plan gives members stays its own type
+LegendEntries           component # a type of its own
+LegendPos               enum      # an enum keeps its name and place (it may type a stored field)
+LegendToggle            component # a type of its own
+Line                    component # a type of its own
+Mark                    class     # a class the plan gives members stays its own type
+MarkKind                enum      # an enum keeps its name and place (it may type a stored field)
+Marker                  component # a type of its own
+MarkerPlace             class     # a class the plan gives members stays its own type
+Note                    component # a type of its own
+NoteDot_                component # a type of its own
+NoteLabel_              component # a type of its own
+Pie                     component # a type of its own
+Plot                    component # a type of its own
+Readout                 component # a type of its own
+ReadoutBody             component # a type of its own
+Rule                    component # a type of its own
+Scatter                 component # a type of its own
+SeriesLegend            component # a type of its own
+Slice                   component # a type of its own
+SliceDef                class     # a class the plan gives members stays its own type
+SliceLegend             component # a type of its own
+StackedBars             component # a type of its own
+StackedBarsFrom         component # a type of its own
+StackedColumns          component # a type of its own
+StackedColumnsFrom      component # a type of its own
+Table                   component # a type of its own
+TablePos                enum      # an enum keeps its name and place (it may type a stored field)
+TickLabelH_             component # a type of its own
+TickLabel_              component # a type of its own
+ValueAxis               component # a type of its own
+ValueAxisH              component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+TableDef                class     # 2 references in 2 files
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+ArcSteps
+BarMarks
+BodyOf
+FloorValuesOf
+IndexOfMark
+MarkerLabelGap
+MarkerLabelWidth
+MarkerWords
+MarkersAt
+MinOf
+NiceStep
+OffScale
+StartFraction
+TicksOf
+UnitSaid
+UnitStep
+UnitWord
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+ChartBody               # drawn only by Chart
+ChartLegend             # drawn only by Chart
+ValueAxis               # drawn only by ChartBody
+TickLabel_              # drawn only by ValueAxis
+ValueAxisH              # drawn only by ChartBody
+TickLabelH_             # drawn only by CategoryAxis, ValueAxisH
+CategoryAxisV           # drawn only by ChartBody
+CategoryAxis            # drawn only by ChartBody
+ChartTable              # drawn only by Chart
+HoverBand               # drawn only by KeyMark, Plot
+KeyMark                 # drawn only by HoverCell
+Crosshair               # drawn only by HoverCell, KeyMark
+Readout                 # drawn only by HoverCell, KeyMark
+SliceLegend             # drawn only by Pie
+Columns                 # drawn only by Plot
+Bars                    # drawn only by Plot
+AnnotationBands         # drawn only by Plot
+AnnotationMarks         # drawn only by Plot
+NoteDot_                # drawn only by AnnotationMarks
+NoteLabel_              # drawn only by AnnotationMarks
+SeriesLegend            # drawn only by ChartLegend
+LegendEntries           # drawn only by SeriesLegend
+LegendToggle            # drawn only by LegendEntries
+
+## pins
+pin AnnotationLabel -> Annotation
+pin AnnotationPct -> Annotation
+pin AnySide -> AxisDef
+pin ArcSteps -> SliceDef
+pin AreaPointsOf -> ChartScale
+pin Ascending -> AxisDef
+pin AxisUnitStep -> AxisDef
+pin BandHi -> Annotation
+pin BandLabel -> Annotation
+pin BandLo -> Annotation
+pin BarMarks -> Mark
+pin BarPct -> ChartScale
+pin BodyOf -> AxisDef
+pin CandleLabel -> Mark
+pin CategoryIndex -> Annotation
+pin CellValue -> Mark
+pin ColorOf -> Mark
+pin ColumnCount -> Mark
+pin ColumnIndex -> Mark
+pin ColumnTitle -> Mark
+pin FloorOf -> Mark
+pin FloorValuesOf -> Mark
+pin Formatted -> AxisDef
+pin HasKind -> Annotation
+pin IndexOfMark -> Mark
+pin IsBarKind -> Mark
+pin IsHidden -> LegendDef
+pin IsHorizontal -> Mark
+pin LabelStep -> AxisDef
+pin LegendOf -> LegendDef
+pin MarkLabel -> Mark
+pin MarkerLabelGap -> MarkerPlace
+pin MarkerLabelWidth -> MarkerPlace
+pin MarkerLinesAt -> MarkerPlace
+pin MarkerPlaces -> MarkerPlace
+pin MarkerWords -> MarkerPlace
+pin MarkersAt -> MarkerPlace
+pin MaxOf -> Mark
+pin MaxStackedOf -> Mark
+pin MinOf -> Mark
+pin NiceStep -> AxisDef
+pin OfKind -> Annotation
+pin OffScale -> Annotation
+pin PaletteSlot -> Mark
+pin PercentOf -> ChartScale
+pin PlotSpace -> ChartScale
+pin PointsOf -> ChartScale
+pin ReadoutLine -> Mark
+pin ReadoutWidth -> ChartCtx
+pin ReadoutWords -> ChartCtx
+pin ScaleTop -> AxisDef
+pin SegmentPct -> ChartScale
+pin SharePct -> SliceDef
+pin SliceColor -> SliceDef
+pin SlicePct -> ChartScale
+pin SlicePoints -> SliceDef
+pin SliceText -> SliceDef
+pin SliceTotal -> SliceDef
+pin SlotCount -> Mark
+pin SlotOf -> Mark
+pin SlotPct -> ChartScale
+pin StackNegative -> Mark
+pin StackPositive -> Mark
+pin StackTotal -> Mark
+pin StartFraction -> SliceDef
+pin TickLabel -> AxisDef
+pin TickPct -> AxisDef
+pin TickSaid -> AxisDef
+pin TicksBetween -> AxisDef
+pin TicksOf -> AxisDef
+pin Toggled -> LegendDef
+pin UnitSaid -> AxisDef
+pin UnitScaleTop -> AxisDef
+pin UnitStep -> AxisDef
+pin UnitTicksOf -> AxisDef
+pin UnitWord -> AxisDef
+pin ValueAxisOf -> AxisDef
+pin ValuesLabel -> ChartCtx
+pin VisibleMarks -> Mark
+pin WidestLabel -> AxisDef
+pin ZeroPct -> ChartScale
+keep CandleMark
+internal AnnotationLabel
+internal AnnotationPct
+internal AnySide
+internal ArcSteps
+internal AreaPointsOf
+internal Ascending
+internal AxisUnitStep
+internal BandHi
+internal BandLabel
+internal BandLo
+internal BarMarks
+internal BarPct
+internal BodyOf
+internal CandleLabel
+internal CategoryIndex
+internal CellValue
+internal ColorOf
+internal ColumnCount
+internal ColumnIndex
+internal ColumnTitle
+internal FloorOf
+internal FloorValuesOf
+internal Formatted
+internal HasKind
+internal IndexOfMark
+internal IsBarKind
+internal IsHidden
+internal IsHorizontal
+internal LabelStep
+internal LegendOf
+internal MarkLabel
+internal MarkerLabelGap
+internal MarkerLabelWidth
+internal MarkerLinesAt
+internal MarkerPlaces
+internal MarkerWords
+internal MarkersAt
+internal MaxOf
+internal MaxStackedOf
+internal MinOf
+internal NiceStep
+internal OfKind
+internal OffScale
+internal PaletteSlot
+internal PercentOf
+internal PlotSpace
+internal PointsOf
+internal ReadoutLine
+internal ReadoutWidth
+internal ReadoutWords
+internal ScaleTop
+internal SegmentPct
+internal SharePct
+internal SliceColor
+internal SlicePct
+internal SlicePoints
+internal SliceText
+internal SliceTotal
+internal SlotCount
+internal SlotOf
+internal SlotPct
+internal StackNegative
+internal StackPositive
+internal StackTotal
+internal StartFraction
+internal TickLabel
+internal TickPct
+internal TickSaid
+internal TicksBetween
+internal TicksOf
+internal Toggled
+internal UnitSaid
+internal UnitScaleTop
+internal UnitStep
+internal UnitTicksOf
+internal UnitWord
+internal ValueAxisOf
+internal ValuesLabel
+internal VisibleMarks
+internal WidestLabel
+internal ZeroPct
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+AnnotationLabel         Annotation.AnnotationLabel    Annotation.Caption            # needs a name: the name of a field of its home (`Label`); yours
+AnnotationPct           Annotation.AnnotationPct      Annotation.PctOf              # needs a name: one word (candidate `Pct`); yours
+AnySide                 AxisDef.AnySide               AxisDef.AnySide
+ArcSteps                SliceDef.ArcSteps             SliceDef.ArcSteps
+AreaPointsOf            ChartScale.AreaPointsOf       ChartScale.AreaPointsOf
+Ascending               AxisDef.Ascending             AxisDef.Ascending
+AxisUnitStep            AxisDef.UnitStep              AxisDef.StepFor               # yours
+BandHi                  Annotation.BandHi             Annotation.BandHi
+BandLabel               Annotation.BandLabel          Annotation.BandLabel
+BandLo                  Annotation.BandLo             Annotation.BandLo
+BarMarks                Mark.BarMarks                 Mark.BarsOf                   # needs a name: one word (candidate `Bar`); yours
+BarPct                  ChartScale.BarPct             ChartScale.BarPct
+BodyOf                  AxisDef.BodyOf                AxisDef.BodyOf
+CandleLabel             Mark.CandleLabel              Mark.CandleLabel
+CategoryIndex           Annotation.CategoryIndex      Annotation.CategoryIndex
+CellValue               Mark.CellValue                Mark.CellValue
+ColorOf                 Mark.ColorOf                  Mark.ColorOf
+ColumnCount             Mark.ColumnCount              Mark.ColumnCount
+ColumnIndex             Mark.ColumnIndex              Mark.ColumnIndex
+ColumnTitle             Mark.ColumnTitle              Mark.ColumnTitle
+FloorOf                 Mark.FloorOf                  Mark.FloorOf
+FloorValuesOf           Mark.FloorValuesOf            Mark.FloorValuesOf
+Formatted               AxisDef.Formatted             AxisDef.Formatted
+HasKind                 Annotation.HasKind            Annotation.HasKind
+IndexOfMark             Mark.IndexOf                  Mark.IndexOf
+IsBarKind               Mark.IsBarKind                Mark.IsBarKind
+IsHidden                LegendDef.IsHidden            LegendDef.IsHidden
+IsHorizontal            Mark.IsHorizontal             Mark.IsHorizontal
+LabelStep               AxisDef.LabelStep             AxisDef.LabelStep
+LegendOf                LegendDef.LegendOf            LegendDef.FirstOf             # needs a name: a lone preposition (`Of`); yours
+MarkLabel               Mark.MarkLabel                Mark.ValueLabel               # needs a name: the name of a field of its home (`Label`); yours
+MarkerLabelGap          MarkerPlace.LabelGap          MarkerPlace.LabelGap
+MarkerLabelWidth        MarkerPlace.LabelWidth        MarkerPlace.LabelWidth
+MarkerLinesAt           MarkerPlace.LinesAt           MarkerPlace.LinesAt
+MarkerPlaces            MarkerPlace.MarkerPlaces      MarkerPlace.PlacesOf          # needs a name: empty; yours
+MarkerWords             MarkerPlace.MarkerWords       MarkerPlace.WordsOf           # needs a name: one word (candidate `Words`); yours
+MarkersAt               MarkerPlace.MarkersAt         MarkerPlace.MarkersAt
+MaxOf                   Mark.MaxOf                    Mark.MaxOf
+MaxStackedOf            Mark.MaxStackedOf             Mark.MaxStackedOf
+MinOf                   Mark.MinOf                    Mark.MinOf
+NiceStep                AxisDef.NiceStep              AxisDef.NiceStep
+OfKind                  Annotation.OfKind             Annotation.OfKind
+OffScale                Annotation.OffScale           Annotation.OffScale
+PaletteSlot             Mark.PaletteSlot              Mark.PaletteSlot
+PercentOf               ChartScale.PercentOf          ChartScale.PercentOf
+PlotSpace               ChartScale.PlotSpace          ChartScale.PlotSpace
+PointsOf                ChartScale.PointsOf           ChartScale.PointsOf
+ReadoutLine             Mark.ReadoutLine              Mark.ReadoutLine
+ReadoutWidth            ChartCtx.ReadoutWidth         ChartCtx.ReadoutWidth
+ReadoutWords            ChartCtx.ReadoutWords         ChartCtx.ReadoutWords
+ScaleTop                AxisDef.ScaleTop              AxisDef.ScaleTop
+SegmentPct              ChartScale.SegmentPct         ChartScale.SegmentPct
+SharePct                SliceDef.SharePct             SliceDef.SharePct
+SliceColor              SliceDef.SliceColor           SliceDef.ColorAt              # needs a name: the name of a field of its home (`Color`); yours
+SlicePct                ChartScale.SlicePct           ChartScale.SlicePct
+SlicePoints             SliceDef.SlicePoints          SliceDef.PointsAt             # needs a name: one word (candidate `Points`); yours
+SliceText               SliceDef.SliceText            SliceDef.TextAt               # needs a name: one word (candidate `Text`); yours
+SliceTotal              SliceDef.SliceTotal           SliceDef.TotalOf              # needs a name: one word (candidate `Total`); yours
+SlotCount               Mark.SlotCount                Mark.SlotCount
+SlotOf                  Mark.SlotOf                   Mark.SlotOf
+SlotPct                 ChartScale.SlotPct            ChartScale.SlotPct
+StackNegative           Mark.StackNegative            Mark.StackNegative
+StackPositive           Mark.StackPositive            Mark.StackPositive
+StackTotal              Mark.StackTotal               Mark.StackTotal
+StartFraction           SliceDef.StartFraction        SliceDef.StartFraction
+TickLabel               AxisDef.TickLabel             AxisDef.TickLabel
+TickPct                 AxisDef.TickPct               AxisDef.TickPct
+TickSaid                AxisDef.TickSaid              AxisDef.TickSaid
+TicksBetween            AxisDef.TicksBetween          AxisDef.TicksBetween
+TicksOf                 AxisDef.TicksOf               AxisDef.TicksOf
+Toggled                 LegendDef.Toggled             LegendDef.Toggled
+UnitSaid                AxisDef.UnitSaid              AxisDef.UnitSaid
+UnitScaleTop            AxisDef.UnitScaleTop          AxisDef.UnitScaleTop
+UnitStep                AxisDef.UnitStep              AxisDef.UnitStep
+UnitTicksOf             AxisDef.UnitTicksOf           AxisDef.UnitTicksOf
+UnitWord                AxisDef.UnitWord              AxisDef.UnitWord
+ValueAxisOf             AxisDef.ValueAxisOf           AxisDef.ValueAxisOf
+ValuesLabel             ChartCtx.ValuesLabel          ChartCtx.ValuesLabel
+VisibleMarks            Mark.VisibleMarks             Mark.VisibleOf                # needs a name: one word (candidate `Visible`); yours
+WidestLabel             AxisDef.WidestLabel           AxisDef.WidestLabel
+ZeroPct                 ChartScale.ZeroPct            ChartScale.ZeroPct

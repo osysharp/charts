@@ -1,0 +1,122 @@
+namespace Osysharp.Charts;
+
+/// Where a value sits on a chart's scale — as a percentage of the plot or as points on its drawing space. Pure: none of
+/// these reads the data store.
+public static class ChartScale {
+  /// Where slot `i` of `n` has its CENTRE, as a percentage of the axis.
+  ///
+  /// Not `AxisDef.TickPct`: a tick is a position on a continuous scale, so ticks sit at the ends (`i/(n-1)`, first at 0% and
+  /// last at 100%). A category owns a slot, so its label belongs at that slot's middle (`(i + 0.5)/n`), which is where
+  /// `PointsOf` puts its point and where a column's box is centred. The tick formula would pin the first label to the
+  /// left edge of the plot, half a slot from the mark it names.
+  internal static double SlotPct(int i, int n) {
+    if (n <= 0) { return 0.0; }
+    return ((double)i + 0.5) * 100.0 / (double)n;
+  }
+
+  /// One segment's share of its own stack, as a percentage.
+  ///
+  /// A percentage of the stack, not of the plot: the stack is already sized as a percentage of the plot, so measuring
+  /// the segment against the plot too would apply the scale twice and every stack would come out short. Two nested
+  /// percentage boxes are what let a stack need no coordinate arithmetic.
+  internal static double SegmentPct(double v, double total) {
+    // By MAGNITUDE on both sides, because a negative half-stack's total is negative and a negative segment's share of
+    // it is positive. Clamping the ratio at zero — which is what this did — drew every negative segment as nothing.
+    var size = total < 0.0 ? 0.0 - total : total;
+    if (size <= 0.0) { return 0.0; }
+    var mag = v < 0.0 ? 0.0 - v : v;
+    var p = mag / size * 100.0;
+    return p > 100.0 ? 100.0 : p;
+  }
+
+  /// Where the ZERO LINE sits, as a percentage up the plot from the bottom.
+  ///
+  /// 0 whenever nothing is negative, which is what makes this change invisible to every chart that has no negative
+  /// value: the region below the line is then zero-tall and the marks lay out exactly as they did.
+  internal static double ZeroPct(double lo, double top) {
+    var p = PercentOf(0.0, lo, top);
+    return p > 100.0 ? 100.0 : p;
+  }
+
+  /// A bar's LENGTH as a percentage of the plot — its distance from the zero line, whichever side of it the value is.
+  ///
+  /// `PercentOf` measures from the floor, so on a chart with a negative floor it answers where the value SITS rather
+  /// than how long the bar is. A bar is drawn from zero, so its length is the gap between the two.
+  internal static double BarPct(double v, double lo, double top) {
+    var d = PercentOf(v, lo, top) - ZeroPct(lo, top);
+    return d < 0.0 ? 0.0 - d : d;
+  }
+
+  /// A length that is a percentage OF THE PLOT, restated as a percentage of the REGION it is drawn in.
+  ///
+  /// The slot is split at the zero line into two regions, so a bar inside one is sized against that region's height
+  /// rather than the plot's. Without this every negative bar would be drawn at its plot-percentage inside a region that
+  /// is only a fraction of the plot, and would come out short by exactly that fraction.
+  internal static double SlicePct(double barPct, double regionPct) {
+    if (regionPct <= 0.0) { return 0.0; }
+    var p = barPct / regionPct * 100.0;
+    return p > 100.0 ? 100.0 : p;
+  }
+
+  /// The x,y point list for a line/area/scatter mark, in the plot's own coordinate space.
+  ///
+  /// Flat and x,y-interleaved, which is the shape `Path` takes. A single point is centred rather than pinned left, so a
+  /// one-value series is not a dot in a corner.
+  ///
+  /// `slots` is how many categories the axis has (`Mark.SlotCount`), and the x step is taken from IT, not from how many values
+  /// this series carries. A series shorter than the axis — a burn-up with values for the days so far and labels for the
+  /// whole cycle — is plotted against the FIRST `values.Length` categories and stops at its last value. Dividing by the
+  /// series' own length instead stretched those points across the whole axis, so each sat under the wrong label and the
+  /// line appeared to run to the last day.
+  internal static double[] PointsOf(double[] values, int slots, double lo, double top, double w, double h) {
+    var pts = new List<double>();
+    var n = Math.Max(slots, values.Length);
+    if (values.Length == 0 || top <= lo) { return pts.ToArray(); }
+    var i = 0;
+    foreach (var v in values) {
+      // The CENTRE of this value's slot — the same place the category label and the column sit. Spreading points
+      // 0…w instead puts the first point on the left edge, half a slot away from the label naming it.
+      var x = (i + 0.5) * w / n;
+      var y = h - (v - lo) / (top - lo) * h;
+      pts.Add(x);
+      pts.Add(y);
+      i = i + 1;
+    }
+    return pts.ToArray();
+  }
+
+  /// The 1.4.0 forms, kept on the surface so 1.4.1 stays a patch: each value gets its own slot (`slots` = how many values
+  /// there are), which is exactly what they did then. They go internal with the slot-aware forms at 2.0.0.
+  internal static double[] PointsOf(double[] values, double lo, double top, double w, double h) {
+    return PointsOf(values, values.Length, lo, top, w, h);
+  }
+
+  /// The same points, closed down to the baseline — an area's outline.
+  internal static double[] AreaPointsOf(double[] values, int slots, double lo, double top, double w, double h) {
+    var pts = PointsOf(values, slots, lo, top, w, h);
+    if (pts.Length == 0) { return pts; }
+    var closed = new List<double>();
+    foreach (var p in pts) { closed.Add(p); }
+    closed.Add(pts[pts.Length - 2]);   // straight down from the last point…
+    closed.Add(h);
+    closed.Add(pts[0]);                // …along the baseline, back under the first
+    closed.Add(h);
+    return closed.ToArray();
+  }
+
+  /// The 1.4.0 form of `AreaPointsOf` (see the 1.4.0 `PointsOf` above).
+  internal static double[] AreaPointsOf(double[] values, double lo, double top, double w, double h) {
+    return AreaPointsOf(values, values.Length, lo, top, w, h);
+  }
+
+  /// The NOMINAL horizontal coordinate space every path is drawn in. Arbitrary — the viewBox scales it to whatever
+  /// box the element is given — but a round 1000 keeps the emitted `d` readable when you inspect it.
+  internal static double PlotSpace() { return 1000.0; }
+
+  /// This value's height as a percentage of the plot — how a column is sized without any coordinate arithmetic.
+  internal static double PercentOf(double v, double lo, double top) {
+    if (top <= lo) { return 0.0; }
+    var p = (v - lo) / (top - lo) * 100.0;
+    return p < 0.0 ? 0.0 : p;
+  }
+}

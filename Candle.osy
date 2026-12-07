@@ -1,0 +1,17 @@
+namespace Osysharp.Charts;
+
+/// OPEN-HIGH-LOW-CLOSE candles — one object per session, not four series.
+///
+/// `values` is the CLOSE; `opens`, `highs` and `lows` are the other three, one per category, in the same order.
+/// A `Line` on the same chart is the way to draw a moving average over them, and it needs nothing special: the
+/// candle series' `values` are its closes, so both are on one scale and in one legend.
+///
+/// The axis is a session axis, not a clock. Give it `labels` of trading days rather than a proportional time scale:
+/// that is what stops weekends opening gaps in the series, and it is what price charts conventionally do. The
+/// category axis draws as many labels as fit, measured against the rendered width, so sixty sessions is fine.
+///
+/// Direction is both colour and shape. An up session is hollow and green, a down session filled and red, because
+/// colour alone is not a channel for a reader with a colour-vision deficiency, on a greyscale print, or under
+/// `forced-colors`. `color` overrides the outline for a chart that wants one hue.
+[AllowAnonymous] component Candle(string label, double[] values, double[] opens, double[] highs, double[] lows,
+                                  string? color = null, MarkKind kind = MarkKind.Candle) : CandleMark;

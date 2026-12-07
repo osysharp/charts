@@ -1,0 +1,9 @@
+namespace Osysharp.Charts;
+
+/// An axis. `Axis(side: AxisSide.Left)` is the value axis; `Axis(side: AxisSide.Bottom)` names the categories.
+/// `Axis(unit: AxisUnit.Milliseconds)` / `Axis(unit: AxisUnit.Bytes)` says durations and amounts of data in a unit
+/// chosen by size (`AxisUnit`).
+[AllowAnonymous] component Axis(AxisSide side = AxisSide.Left, bool grid = true, int ticks = 4,
+                                string title = "", string format = "",
+                                string prefix = "", string suffix = "",
+                                double? min = null, double? max = null, AxisUnit unit = AxisUnit.None) : AxisDef;

@@ -1,0 +1,28 @@
+namespace Osysharp.Charts;
+
+/// Open-high-low-close sessions: the one mark whose data shape differs, and therefore the one that is a subtype.
+///
+/// Four numbers per category and one object rather than four series: the body spans open→close and the wick spans
+/// low→high, so it cannot be assembled from four independent `Line`s.
+///
+/// `Values` (inherited) is the close, which is semantically right: the value of a trading day is its close. So the
+/// scale, the hover readout, the legend, the accessible name and a moving-average `Line` drawn over the sessions all
+/// work with no knowledge of candles. Only the places that need a high or a low ask for one, and they ask by type:
+/// `marks.OfType<CandleMark>()`.
+///
+/// Three parallel arrays rather than an array of four-field records, because of the call site:
+/// `Candle(opens: o, highs: h, lows: l, values: c)` is columnar, like `values: revenue` everywhere else, whereas a
+/// record array would make every author write a per-session projection over four arrays they already hold.
+///
+/// Its `Kind` is always `MarkKind.Candle`, set by the `Candle(…)` record, which is the only thing that builds one.
+/// The candle pass selects by type, so that member's job is to make a candle match none of the five style passes.
+///
+/// A consequence for anyone extending this kit: because this subtype exists, a `Mark[]` is not writable. A `Mark[]`
+/// may really be a widened `CandleMark[]`, so `marks[i] = …` is a compile error naming this class (C# permits the
+/// write and throws at run time; Osy# refuses it at compile time). Nothing in the kit writes through one. If you
+/// need a writable sequence of marks, use a `List<Mark>`, which is invariant and therefore safe.
+public class CandleMark : Mark {
+  public double[] Opens;
+  public double[] Highs;
+  public double[] Lows;
+}

@@ -1,0 +1,5 @@
+namespace Osysharp.Charts;
+
+/// Which edge an axis sits on. A closed vocabulary rather than a string, so `Axis(side: AxisSide.Left)` is checked and
+/// completable — the same discipline `align: Align.Center` follows.
+public enum AxisSide { Left, Bottom }

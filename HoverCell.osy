@@ -1,0 +1,37 @@
+namespace Osysharp.Charts;
+
+/// One category's hover target, in either orientation. Its own root is what `:hover` matches, which is why this is a
+/// component rather than a `Box` in the loop above: an ancestor-conditioned variant names a component.
+///
+/// One component rather than one per orientation, because a second cell component would need a second crosshair and
+/// a second readout to name it, for a difference that is one prop.
+[AllowAnonymous]
+[Composable]
+[Part]
+component HoverCell(ChartCtx c, int index, double plotW = 0.0, int count = 0, bool shown = false, Action<int>? onPick = null) {
+  variants { base { Position = Position.Relative; } }
+  action Press() { if (onPick != null) { onPick(index); } }
+  render {
+    // `grow`/`basis`/`w`/`h` are element props: they size this cell inside the band. The variants block holds only what
+    // belongs on the component's own class, which is what the crosshair's and readout's `:hover` rules hang off.
+    //
+    // Orientation is handled in the render rather than in a variant, because what differs is which way the cell stacks
+    // its children (a Row or a Stack), and that is a question of tree structure, not style.
+    //
+    // The press is bound on the cell's own box, and the cell is named by its readout's words ("Mar: Revenue 48K"), so
+    // a tap — and a test's `Ui.Click` — reaches a category by what it says.
+    if (c.Horizontal) {
+      Row(grow: 1, basis: 0, w: "100%", onClick: Press, label: ChartCtx.ReadoutWords(c, index)) {
+        Crosshair(horizontal: true);
+        Readout(c: c, index: index, horizontal: true, plotW: plotW, count: count);
+        if (shown) { KeyMark(c: c, index: index, horizontal: true, plotW: plotW, count: count); }
+      }
+    } else {
+      Stack(grow: 1, basis: 0, h: "100%", onClick: Press, label: ChartCtx.ReadoutWords(c, index)) {
+        Crosshair();
+        Readout(c: c, index: index, plotW: plotW, count: count);
+        if (shown) { KeyMark(c: c, index: index, plotW: plotW, count: count); }
+      }
+    }
+  }
+}

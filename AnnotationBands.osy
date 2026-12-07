@@ -1,0 +1,38 @@
+namespace Osysharp.Charts;
+
+// ── ANNOTATIONS ──────────────────────────────────────────────────────────────────────────────────────────
+//
+// Two layers rather than one, because they sit on opposite sides of the marks and that is not a style choice:
+// a BAND is context and belongs behind the data it contextualises, while a RULE is a claim about the data and has to
+// be legible over the top of a column that reaches it. One layer would have to pick, and either pick is wrong for
+// half the annotations.
+
+/// The BAND layer — shaded regions, drawn behind every mark.
+///
+/// `PointerEvents: None` on the whole layer. It covers the plot, and the hover band is what turns a pointer into a
+/// readout; an annotation that swallowed the pointer would kill hover over exactly the region the author thought
+/// was worth pointing out.
+[AllowAnonymous]
+[Composable]
+[Part]
+internal component AnnotationBands(ChartCtx c) {
+  variants { base { PointerEvents = PointerEvents.None; } }
+  render {
+    // A list of its bands, as the rule layer is a list of its rules: each band is a list item with a name, and a list
+    // item is only one inside a list. "Ranges", not "Annotations", so a reader hears the two layers apart.
+    Box(position: Position.Absolute, inset: 0, role: UiRole.List, label: "Ranges") {
+      foreach (var a in Annotation.OfKind(c.Annotations, AnnotationKind.Band)) {
+        var lo = Annotation.PctOf(Annotation.BandLo(a), c.Lo, c.Top);
+        var hi = Annotation.PctOf(Annotation.BandHi(a), c.Lo, c.Top);
+        var hue = a.Color != null ? a.Color : "var(--colors-chartnote)";
+        if (c.Horizontal) {
+          Box(position: Position.Absolute, top: 0, bottom: 0, left: $"{lo}%", w: $"{hi - lo}%", bg: hue, opacity: 0.12,
+              role: UiRole.ListItem, label: Annotation.BandLabel(a, c.Lo, c.Top, c.Axis));
+        } else {
+          Box(position: Position.Absolute, left: 0, right: 0, bottom: $"{lo}%", h: $"{hi - lo}%", bg: hue, opacity: 0.12,
+              role: UiRole.ListItem, label: Annotation.BandLabel(a, c.Lo, c.Top, c.Axis));
+        }
+      }
+    }
+  }
+}

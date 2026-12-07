@@ -1,0 +1,282 @@
+namespace Osysharp.Charts;
+
+/// One AXIS. A chart declares the axes it wants; none is a legitimate answer for a sparkline.
+public class AxisDef {
+  /// `Left` (the value axis) | `Bottom` (the category axis).
+  ///
+  /// You rarely declare `Bottom`: giving the chart `labels` is the request for a category axis. Declaring it is
+  /// harmless.
+  public AxisSide Side = AxisSide.Left;
+  /// Draw this axis's gridlines. On by default for the value axis, which is where they earn their keep.
+  public bool Grid = true;
+  /// How many value ticks to aim for. The real count is chosen to land on ROUND numbers, so it may differ by one.
+  public int Ticks = 4;
+
+  /// What this axis MEASURES — "Revenue", "Users", "°C". Empty draws none.
+  ///
+  /// Rendered horizontally above the ticks rather than rotated up the side. A rotated title is the older convention
+  /// and it is the harder one to read; putting it where a column heading would go costs no rotation and no width.
+  public string Title = "";
+
+  /// How every value on this axis is rendered — a .NET format string, spelled the way C# spells it: `"N0"`, `"P1"`,
+  /// `"#,##0.00"`. Governs the tick labels, the hover readout, the on-mark values and every mark's accessible name at
+  /// once, so a chart whose axis says `1.2K` and whose tooltip says `1234.0` is not expressible.
+  ///
+  /// Empty is the COMPACT default — `1.5K`, `2.4M`, `42` — which is what an axis usually wants and which no .NET
+  /// specifier produces.
+  public string Format = "";
+
+  /// Wrapped around every formatted value — `Prefix = "£"`, `Suffix = " ms"`.
+  ///
+  /// Currency is usually better as a PREFIX than as the `C` specifier: `C` under the invariant culture renders the
+  /// generic `¤` sign, because the invariant culture has no country. `Prefix = "£"` with `Format = "N0"` is what you
+  /// meant. (`C` itself works, and formats in the browser like every other specifier.)
+  public string Prefix = "";
+  public string Suffix = "";
+
+  /// What the values are given in — `AxisUnit.Milliseconds` or `AxisUnit.Bytes` — so the chart says them in a unit it
+  /// picks by size: `Axis(unit: AxisUnit.Milliseconds)` scales a day of 19.5 h of CPU time as 0, 5, 10, 15, 20 h, and
+  /// says that day as "19.5 h" in the readout. It replaces `Format` for every number on the chart (the ticks, the
+  /// readout, the table, the on-mark values and each mark's accessible name); `Prefix` and `Suffix` still wrap it.
+  public AxisUnit Unit = AxisUnit.None;
+
+  /// An EXPLICIT domain. Null takes the value from the data — the default, and right nearly always.
+  ///
+  /// `Min` does not let a bar chart lie. With a column, bar or area on the chart the baseline stays at zero: a `Min`
+  /// above zero is not applied, because starting the axis at the data's minimum exaggerates small differences and is
+  /// the best-known way to mislead with a chart. A `Min` below zero still extends the axis downward. For a line,
+  /// scatter or candle chart (a stock price, a temperature) `Min` moves the axis, where zooming is honest.
+  public double? Min;
+  /// The top of the scale, exactly. Null rounds up to the next round tick so the tallest mark meets a gridline.
+  public double? Max;
+
+  /// True when any declared axis sits on this side.
+  internal static bool AnySide(AxisDef[] axes, AxisSide side) { return axes.Any(a => a.Side == side); }
+
+  /// Where tick `i` of `n` sits down the axis, as a percentage — the SAME fractions `justify: Justify.Between` puts the
+  /// gridlines at, so the two cannot drift.
+  internal static double TickPct(int i, int n) {
+    if (n <= 1) { return 0.0; }
+    return (double)i * 100.0 / (double)(n - 1);
+  }
+
+  /// A tick step that lands on a round number: 1, 2, 2.5 or 5 times a power of ten.
+  ///
+  /// This is why the axis reads `0 / 500 / 1,000 / 1,500` instead of `0 / 437 / 874`.
+  internal static double NiceStep(double range, int target) {
+    if (range <= 0.0 || target <= 0) { return 1.0; }
+    var raw = range / target;
+    var magnitude = Math.Pow(10.0, Math.Floor(Math.Log10(raw)));
+    var normalized = raw / magnitude;
+    if (normalized <= 1.0) { return magnitude; }
+    if (normalized <= 2.0) { return 2.0 * magnitude; }
+    // 2.5 is in the set because 1/2/5 alone jumps from 20 to 50 — a 0-89 range then steps by 50 and paints three
+    // gridlines where four were asked for. `25` is as round a number as `20` to every reader.
+    if (normalized <= 2.5) { return 2.5 * magnitude; }
+    if (normalized <= 5.0) { return 5.0 * magnitude; }
+    return 10.0 * magnitude;
+  }
+
+  /// The tick VALUES, from the top down — the order they are painted in.
+  internal static double[] TicksOf(double lo, double hi, int target) {
+    var step = NiceStep(hi - lo, target);
+    var top = Math.Ceiling(hi / step) * step;
+    var ticks = new List<double>();
+    var v = top;
+    while (v >= lo - step * 0.5 && ticks.Count < 24) {
+      ticks.Add(v);
+      v = v - step;
+    }
+    return ticks.ToArray();
+  }
+
+  /// The top of the painted scale — the highest tick, so the tallest bar meets a gridline instead of floating.
+  internal static double ScaleTop(double lo, double hi, int target) {
+    var ticks = TicksOf(lo, hi, target);
+    return ticks.Length > 0 ? ticks[0] : (hi > 0.0 ? hi : 1.0);
+  }
+
+  /// A tick label: thousands-separated, and compacted past four digits so an axis never wears `1,500,000`.
+  internal static string TickLabel(double v) {
+    var a = Math.Abs(v);
+    return a switch {
+      >= 1000000.0 => Convert.ToString(Math.Round(v / 1000000.0, 1)) + "M",
+      >= 1000.0 => Convert.ToString(Math.Round(v / 1000.0, 1)) + "K",
+      _ => Convert.ToString(Math.Round(v, 2)),
+    };
+  }
+
+  /// A value as this axis says it: the one formatter every number on the chart goes through.
+  ///
+  /// The tick labels, the hover readout, the on-mark values and every mark's accessible name all call this, so a chart
+  /// whose axis reads `1.2K` and whose tooltip reads `1234.0` cannot happen. Formatting done separately at each render
+  /// site drifts silently, and the axis is what people check while the tooltip is what they act on.
+  ///
+  /// An empty `Format` is the compact default (`1.5K`), which no .NET specifier produces; anything else is handed to
+  /// the formatter exactly as C# would hand it over.
+  internal static string Formatted(double v, AxisDef axis) {
+    // ⭐ THE SIGN GOES OUTSIDE THE PREFIX. Composed as `Prefix + body`, a negative on a currency axis would read
+    //   `£-8,000`, where C# — and every finance UI a reader has seen — writes `-£8,000`. It is one formatter, shared by
+    //   the ticks, the hover readout, the data table, the on-mark values and every mark's accessible name, so all of them
+    //   spell it the same way.
+    //
+    //   The MAGNITUDE is formatted and the sign put back in front, rather than string-patching the result: a format
+    //   specifier may place the sign anywhere (or in brackets), and rewriting its output would be guessing at it.
+    var magnitude = v < 0.0 ? 0.0 - v : v;
+    var body = BodyOf(magnitude, axis);
+    // ⚠ Decided on the FORMATTED text, not on `v`: a value that rounds away to zero at this axis's precision — −0.4
+    //   under `N0` — must read `£0`, never `-£0`, which is a number nobody writes and which would appear only on the
+    //   one tick a reader checks against the zero line. `TickLabel` rounds too (2 decimals, or 1 in K/M), so the same
+    //   guard covers both branches.
+    var zero = BodyOf(0.0, axis);
+    var negative = v < 0.0 && body != zero;
+    return (negative ? "-" : "") + axis.Prefix + body + axis.Suffix;
+  }
+
+  /// A value's magnitude as this axis says it, before the sign and the prefix/suffix: in its `Unit` when it has one
+  /// ("3.2 h", "240 KiB"), else by its `Format`, else compact (`1.5K`).
+  internal static string BodyOf(double magnitude, AxisDef axis) {
+    if (axis.Unit != AxisUnit.None) { return UnitSaid(magnitude, axis.Unit); }
+    return axis.Format == "" ? TickLabel(magnitude) : Convert.ToString(magnitude, axis.Format);
+  }
+
+  /// A TICK as this axis says it. Without a `Unit` that is `Formatted`. With one, every tick is said in the ONE display
+  /// unit `step` (`UnitStep` of the largest value the axis reaches, the unit its ticks were rounded in), so the axis
+  /// reads "0 h, 5 h, 10 h" — never "0 ms" at its foot and "20 h" at its top, which is what saying each tick in its own
+  /// size would give — and 59 min of data reads "0, 20, 40, 60 min", never "0, 0.33, 0.67, 1 h".
+  internal static string TickSaid(double v, AxisDef axis, double step) {
+    if (axis.Unit == AxisUnit.None) { return Formatted(v, axis); }
+    var magnitude = v < 0.0 ? 0.0 - v : v;
+    var body = Math.Round(magnitude / step, 6).ToString("0.##") + " " + UnitWord(step, axis.Unit);
+    var negative = v < 0.0 && Math.Round(magnitude / step, 6) > 0.0;
+    return (negative ? "-" : "") + axis.Prefix + body + axis.Suffix;
+  }
+
+  // ── units ─────────────────────────────────────────────────────────────────────────────────────────────
+  //
+  // ⚑ THE SAME RULE AS THE LOOK KIT'S CONSOLE CHARTS (`Osysharp.Look`: ChartUnitStep, ChartUnitWord, ChartValueSaid,
+  //   ChartAxisTicks), so a duration or an amount of data reads the same on an app's chart as on Admin's and Foundry's:
+  //   the display unit is the largest one the value reaches at least once, a value is said to one decimal in it, and an
+  //   axis steps in round numbers of the unit its largest value reaches, every tick said in it. Change one and change the other with it; `tests/Units.test.osy`
+  //   pins this kit's half with the same cases the look kit's `tests/BarChart.test.osy` pins.
+
+  /// What one display unit is worth in the unit the values are given in: 3,600,000 for "h" when the largest value is an
+  /// hour or more of milliseconds, 1,024 for "KiB" when it is a KiB or more of bytes (but under a MiB), and so on.
+  internal static double UnitStep(double most, AxisUnit unit) {
+    if (unit == AxisUnit.Milliseconds) {
+      return most >= 3600000.0 ? 3600000.0 : most >= 60000.0 ? 60000.0 : most >= 1000.0 ? 1000.0 : 1.0;
+    }
+    if (unit == AxisUnit.Bytes) {
+      return most >= 1099511627776.0 ? 1099511627776.0 : most >= 1073741824.0 ? 1073741824.0
+           : most >= 1048576.0 ? 1048576.0 : most >= 1024.0 ? 1024.0 : 1.0;
+    }
+    return 1.0;
+  }
+
+  /// The name of the display unit `UnitStep` chose: "ms", "s", "min" or "h"; "B", "KiB", "MiB", "GiB" or "TiB".
+  internal static string UnitWord(double step, AxisUnit unit) {
+    if (unit == AxisUnit.Milliseconds) {
+      return step >= 3600000.0 ? "h" : step >= 60000.0 ? "min" : step >= 1000.0 ? "s" : "ms";
+    }
+    if (unit == AxisUnit.Bytes) {
+      return step >= 1099511627776.0 ? "TiB" : step >= 1073741824.0 ? "GiB" : step >= 1048576.0 ? "MiB" : step >= 1024.0 ? "KiB" : "B";
+    }
+    return "";
+  }
+
+  /// One value in the largest unit it reaches: "450 ms", "12.5 s", "4 min", "3.2 h"; "512 B", "240 KiB", "1.5 GiB".
+  internal static string UnitSaid(double value, AxisUnit unit) {
+    var step = UnitStep(value, unit);
+    if (unit == AxisUnit.Bytes) {
+      var amount = value / step;
+      return (step == 1.0 || amount >= 10.0 ? Math.Round(amount).ToString("0") : amount.ToString("0.0")) + " " + UnitWord(step, unit);
+    }
+    return (step == 1.0 ? Math.Round(value).ToString("0") : Math.Round(value / step, 1).ToString("0.#")) + " " + UnitWord(step, unit);
+  }
+
+  /// The display unit of an axis whose values reach from `lo` to `hi`: `UnitStep` of whichever reaches further from zero.
+  internal static double StepFor(double lo, double hi, AxisUnit unit) => UnitStep(Math.Max(hi, 0.0 - lo), unit);
+
+  /// The tick VALUES, top-down, for an axis whose values are given in a `unit`: round steps of the display unit the
+  /// data reaches (`StepFor`), so 19.5 h of milliseconds gives 20, 15, 10, 5, 0 h, and 59 min gives 60, 40, 20, 0 min.
+  internal static double[] UnitTicksOf(double lo, double hi, int target, AxisUnit unit) {
+    if (unit == AxisUnit.None) { return TicksOf(lo, hi, target); }
+    var step = StepFor(lo, hi, unit);
+    return TicksOf(lo / step, hi / step, target).Select(t => t * step).ToArray();
+  }
+
+  /// The top of the painted scale for an axis in a `unit` — its highest tick, as `ScaleTop` is for one without.
+  internal static double UnitScaleTop(double lo, double hi, int target, AxisUnit unit) {
+    var ticks = UnitTicksOf(lo, hi, target, unit);
+    return ticks.Length > 0 ? ticks[0] : (hi > 0.0 ? hi : 1.0);
+  }
+
+  /// The value axis in force: the one the author declared, or a default when they declared none.
+  ///
+  /// The value axis is the one on the value side, and which side that is depends on the orientation. A column chart
+  /// measures up the left and names categories along the bottom; a bar chart measures along the bottom and names
+  /// categories down the left. So `Axis(side: Bottom, format: "N0")` configures the numbers on a bar chart and the
+  /// category strip on a column chart, which matches where each axis is on screen.
+  ///
+  /// Returning a default rather than null lets every caller read `axis.Format` without asking whether there is an axis
+  /// at all: a chart with no `Axis(…)` child formats exactly as one with the default.
+  internal static AxisDef ValueAxisOf(AxisDef[] axes, bool horizontal) {
+    var want = horizontal ? AxisSide.Bottom : AxisSide.Left;
+    foreach (var a in axes) { if (a.Side == want) { return a; } }
+    return new AxisDef();
+  }
+
+  /// The tick VALUES in READING order along a horizontal axis — lowest at the left.
+  ///
+  /// `TicksOf` returns them top-down, which is the paint order for a vertical axis and backwards for a horizontal one.
+  internal static double[] Ascending(double[] ticks) { return ticks.Reverse().ToArray(); }
+
+  /// The tick VALUES when the author pinned the top of the scale — evenly spaced from `top` down to `lo`.
+  ///
+  /// A pinned `Max` means "the axis ends HERE", so the round-number search that `TicksOf` does is the wrong answer:
+  /// it would round past the number the author chose. Even division keeps the promise instead.
+  internal static double[] TicksBetween(double lo, double top, int count) {
+    var ticks = new List<double>();
+    var n = count < 1 ? 1 : (count > 20 ? 20 : count);
+    var step = (top - lo) / (double)n;
+    var i = 0;
+    while (i <= n) {
+      ticks.Add(top - step * (double)i);
+      i = i + 1;
+    }
+    return ticks.ToArray();
+  }
+
+  /// Show every Nth label: the smallest N that lets the widest label fit its share of the axis, and 1 when they all do.
+  ///
+  /// This is what a "time axis" means here. Sixty daily closes do not want their x positions spread proportionally in
+  /// wall-clock time: price charts use a session axis precisely so that weekends do not open gaps in the series. What
+  /// sixty categories want is sixty slots and about eight labels. So the problem is label selection, not a scale, and
+  /// it is the same for any long category list.
+  ///
+  /// `+ 6` is the gutter between neighbouring labels: two labels that touch are less readable than one that is missing.
+  internal static int LabelStep(double widest, double slot) {
+    if (slot <= 0.0) { return 1; }
+    var needed = (int)Math.Ceiling((widest + 6.0) / slot);
+    return needed < 1 ? 1 : (needed > 64 ? 64 : needed);
+  }
+
+  /// The widest of these labels, as painted.
+  ///
+  /// A measuring fold is ordinary LINQ. A render block emits elements and cannot accumulate a value, so the fold lives
+  /// in a plain helper as `Max(l => …)` over the list, exactly as C# would write it.
+  ///
+  /// It can only be called while rendering, and that is inferred, not declared. `Layout.TextWidth` measures against
+  /// the font a rendered container paints with, so the restriction propagates from the call below: calling this from
+  /// an action or a server function is a compile error naming this function.
+  ///
+  /// The fallback is per label: the server has no font, so every measurement is null there and the estimate is what
+  /// the first paint uses; the client then measures for real.
+  ///
+  /// The fold also needs its own answer for an empty list. `Max` over no labels is null (`Min`/`Max`/`Average` have no
+  /// zero identity, unlike `Sum` and `Count`), and the widest of no labels is 0, which is also the correct layout:
+  /// nothing to make room for.
+  internal static double WidestLabel(string[] labels) {
+    return labels.Max(l => Layout.TextWidth(l) ?? (double)l.Length * 7.0) ?? 0.0;
+  }
+}

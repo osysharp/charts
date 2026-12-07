@@ -1,0 +1,30 @@
+namespace Osysharp.Charts;
+
+/// WHAT a readout says — shared by both orientations, so the horizontal chart cannot grow its own wording.
+[AllowAnonymous]
+[Composable]
+[Part]
+component ReadoutBody(ChartCtx c, int index) {
+  render {
+    Stack(gap: 1) {
+      if (index < c.Labels.Length) {
+        Text(c.Labels[index], fontSize: FontSize.ChartTick, fontWeight: FontWeight.ChartStrong, color: Colors.ChartTipInk);
+      }
+      // A switched-off series is not in the readout either: a tooltip naming a series that is not on the chart is
+      // confusing. The swatch still asks `Mark.SlotOf` of the full list, so a visible series keeps its colour.
+      foreach (var m in Mark.VisibleOf(c.Marks, c.Hidden)) {
+        if (index < m.Values.Length) {
+          Row(gap: 2, align: Align.Center) {
+            Box(w: 8, h: 8, rounded: 4, bg: Mark.ColorOf(m, Mark.SlotOf(c.Marks, m)), shrink: 0);
+            Text(Mark.ReadoutLine(m, index, c.Axis), fontSize: FontSize.ChartTick, color: Colors.ChartTipInk);
+          }
+        }
+      }
+      // What is marked on this category — a release, a migration — one line each. This is where a marker drawn without a
+      // label (it had no room, or the author gave it none) is named.
+      foreach (var l in MarkerPlace.LinesAt(c, index)) {
+        Text(l, fontSize: FontSize.ChartTick, color: Colors.ChartTipInk);
+      }
+    }
+  }
+}

@@ -1,0 +1,168 @@
+namespace Osysharp.Charts;
+
+/// The RULE and NOTE layer — reference lines and labelled points, drawn over every mark.
+///
+/// This component measures itself, which is why it is `[Composable]` and why its root fills the plot: `Layout.Width`
+/// reads the nearest render root, so without both it would measure an ancestor such as the page, and every note
+/// label would choose its side against the wrong width.
+[AllowAnonymous]
+[Composable]
+[Part]
+internal component AnnotationMarks(ChartCtx c) {
+  variants { base { PointerEvents = PointerEvents.None; } }
+  render {
+    Box(position: Position.Absolute, inset: 0, role: UiRole.List, label: "Annotations") {
+      // The plot's own width, for the note-label side decision below. Nullable on the server, where nothing is
+      // painted yet — the fallback puts labels on the right, which is where most of them belong anyway, and the
+      // client's first pass corrects any that do not fit.
+      var plotW = Layout.Width ?? 600.0;
+
+      foreach (var a in Annotation.OfKind(c.Annotations, AnnotationKind.Rule)) {
+        var pct = Annotation.PctOf(a.Value, c.Lo, c.Top);
+        var hue = a.Color != null ? a.Color : "var(--colors-chartnote)";
+        // A rule clamped to the far edge is drawn from the other side. A hairline is a zero-height box's border, and a
+        // border sits outside its box, so a rule pinned at 100% would put its line one pixel above the plot, where
+        // `overflow: Hidden` clips it, and its label wholly above it, clipped too. Anchoring at the top with a bottom
+        // border keeps the same hairline inside the plot.
+        var above = a.Value > c.Top;
+        // The clamp is also shown on the face of the chart, not only in the accessible name. The arrow is the sighted
+        // reader's half of the sentence a screen reader gets ("above the top of this chart"): a clamped line must not
+        // look exactly like a met target.
+        var caption = above ? $"{a.Label} ↑" : (a.Value < c.Lo ? $"{a.Label} ↓" : a.Label);
+        var name = Annotation.Caption(a.Label, a.Value, c.Lo, c.Top, c.Axis);
+        if (c.Horizontal) {
+          if (above) {
+            Box(position: Position.Absolute, top: 0, bottom: 0, right: 0, w: 0,
+                borderRW: 1, borderStyle: BorderStyle.Dashed, border: hue, role: UiRole.ListItem, label: name);
+          } else {
+            Box(position: Position.Absolute, top: 0, bottom: 0, left: $"{pct}%", w: 0,
+                borderLW: 1, borderStyle: BorderStyle.Dashed, border: hue, role: UiRole.ListItem, label: name);
+          }
+          // The caption sits at the TOP of its line, just to the right of it — and shifts by its own width when the
+          // line is clamped to the right edge, which is the only way to keep it inside the plot.
+          if (a.Label != "") {
+            Text(caption, position: Position.Absolute, top: 0, left: above ? "100%" : $"{pct}%",
+                 translateX: above ? "-100%" : "0",
+                 fontSize: FontSize.ChartTick, fontWeight: FontWeight.ChartStrong, color: hue, lineHeight: 1,
+                 whiteSpace: WhiteSpace.Nowrap, bg: Colors.ChartSurface, px: 1);
+          }
+        } else {
+          if (above) {
+            Box(position: Position.Absolute, left: 0, right: 0, top: 0, h: 0,
+                borderBW: 1, borderStyle: BorderStyle.Dashed, border: hue, role: UiRole.ListItem, label: name);
+          } else {
+            Box(position: Position.Absolute, left: 0, right: 0, bottom: $"{pct}%", h: 0,
+                borderTW: 1, borderStyle: BorderStyle.Dashed, border: hue, role: UiRole.ListItem, label: name);
+          }
+          // At the right end and just under its own line, so it reads as that line's name rather than as a floating
+          // caption. `bg` is the card surface: without it the dashes run through the text.
+          //
+          // Anchored from the top (`top: 100−pct`) rather than from the bottom, so one expression serves both the
+          // ordinary and the clamped case: at 100% it lands just inside the ceiling instead of wholly above it.
+          if (a.Label != "") {
+            Text(caption, position: Position.Absolute, right: 0, top: $"{100.0 - pct}%",
+                 fontSize: FontSize.ChartTick, fontWeight: FontWeight.ChartStrong, color: hue, lineHeight: 1,
+                 whiteSpace: WhiteSpace.Nowrap, bg: Colors.ChartSurface, px: 1);
+          }
+        }
+      }
+
+      // MARKERS — an event at one category, drawn across the plot at that category's slot. Their labels are laid out
+      // together (`MarkerPlace.PlacesOf`, markers.osy): never over each other, never outside the plot, and a line with no room
+      // for its label keeps its name in the readout.
+      foreach (var a in Annotation.OfKind(c.Annotations, AnnotationKind.Marker)) {
+        if (Annotation.CategoryIndex(c.Labels, a.Category) < 0) {
+          // The warning takes the marker's place in the list, so a list with only misplaced annotations still has items
+          // and a screen reader hears why the marker is missing.
+          Box(role: UiRole.ListItem) {
+            Text($"⚠ marker \"{a.Label}\" names a category this chart does not have: \"{a.Category}\"",
+                 position: Position.Absolute, left: 0, bottom: 0, fontSize: FontSize.ChartTick, color: Colors.ChartDown, lineHeight: 1,
+                 bg: Colors.ChartSurface, px: 1);
+          }
+        }
+      }
+      foreach (var p in MarkerPlace.PlacesOf(c, plotW, c.Horizontal)) {
+        if (c.Horizontal) {
+          Box(position: Position.Absolute, left: 0, right: 0, top: $"{p.Pct}%", h: 0,
+              borderTW: 1, borderStyle: BorderStyle.Dashed, border: p.Hue, role: UiRole.ListItem, label: p.Name);
+          if (p.Text != "") {
+            Text(p.Text, position: Position.Absolute, right: 0, top: $"{p.Pct}%", fontSize: FontSize.ChartTick,
+                 fontWeight: FontWeight.ChartStrong, color: p.Hue, lineHeight: 1, whiteSpace: WhiteSpace.Nowrap, bg: Colors.ChartSurface, px: 1);
+          }
+        } else {
+          Box(position: Position.Absolute, top: 0, bottom: 0, left: $"{p.Pct}%", w: 0,
+              borderLW: 1, borderStyle: BorderStyle.Dashed, border: p.Hue, role: UiRole.ListItem, label: p.Name);
+          if (p.Text != "") {
+            Text(p.Text, position: Position.Absolute, top: p.Row == 0 ? "0px" : "14px", left: $"{p.Left}px",
+                 fontSize: FontSize.ChartTick, fontWeight: FontWeight.ChartStrong, color: p.Hue, lineHeight: 1,
+                 whiteSpace: WhiteSpace.Nowrap, bg: Colors.ChartSurface, px: 1);
+          }
+        }
+      }
+
+      foreach (var a in Annotation.OfKind(c.Annotations, AnnotationKind.Note)) {
+        var idx = Annotation.CategoryIndex(c.Labels, a.Category);
+        var pct = Annotation.PctOf(a.Value, c.Lo, c.Top);
+        var slot = ChartScale.SlotPct(idx, c.Labels.Length);
+        var hue = a.Color != null ? a.Color : "var(--colors-chartnote)";
+        // The label picks its side by measurement: right of the dot unless it would not fit there. Whether it fits
+        // depends on this string in this plot, not on the category index: "v2 launch" and "Q3 reforecast complete" need
+        // different room at the same position. `+ 14` is the dot and its gap.
+        var textW = Layout.TextWidth(a.Label) ?? (double)a.Label.Length * 6.5;
+        var fitsRight = slot * plotW / 100.0 + textW + 14.0 <= plotW;
+        if (idx >= 0) {
+          NoteDot_(left: $"{slot}%", bottom: $"{pct}%", color: hue,
+                   label: Annotation.Caption(a.Label, a.Value, c.Lo, c.Top, c.Axis));
+          NoteLabel_(left: $"{slot}%", bottom: $"{pct}%", text: a.Label, color: hue, toRight: fitsRight);
+        } else {
+          // A note naming a category this chart does not have. Categories are runtime data, so this cannot be a compile
+          // error, and it must not be dropped silently: the author would see a chart that renders perfectly but is
+          // missing what they asked for. So the chart says so, like "No data to plot" — as an item of the annotation list,
+          // in the note's place.
+          Box(role: UiRole.ListItem) {
+            Text($"⚠ note \"{a.Label}\" names a category this chart does not have: \"{a.Category}\"",
+                 position: Position.Absolute, left: 0, top: 0, fontSize: FontSize.ChartTick, color: Colors.ChartDown, lineHeight: 1,
+                 bg: Colors.ChartSurface, px: 1);
+          }
+        }
+      }
+    }
+  }
+}
+
+/// The dot of a `Note`, centred exactly on its point.
+///
+/// The translate is static and therefore a variant; the position is per-note and therefore a prop — the same split
+/// `TickLabel_` documents. A surface ring keeps the dot readable where it lands on top of a column of its own hue.
+[AllowAnonymous]
+[Composable]
+[Part]
+internal component NoteDot_(string left, string bottom, string color, string label) {
+  variants { base { TranslateX = "-50%"; TranslateY = "50%"; } }
+  render {
+    Box(position: Position.Absolute, left: left, bottom: bottom, w: 9, h: 9, rounded: 6,
+        bg: color, borderW: 2, border: Colors.ChartSurface, role: UiRole.ListItem, label: label);
+  }
+}
+
+/// The caption of a `Note`, on whichever side of the dot it fits.
+///
+/// The side is an inline conditional, not a variants dimension. A dimension is keyed by an enum-typed parameter, so
+/// it would need a `NoteSide { Left, Right }` enum for a two-way choice no author ever writes. The vertical `-50%`
+/// recentre stays in `variants` because it is static; only the horizontal shift depends on the measurement.
+///
+/// The two sides are not mirror images. To the right the box starts 9px past the point; to the left it must end 9px
+/// before it, which is its own width away, a distance only the browser knows, hence `calc(-100% …)`.
+[AllowAnonymous]
+[Composable]
+[Part]
+internal component NoteLabel_(string left, string bottom, string text, string color, bool toRight) {
+  variants { base { TranslateY = "50%"; } }
+  render {
+    // `Nowrap` is required. An absolutely positioned Text shrink-wraps, so a two-word caption such as "Quarter close"
+    // would break over two lines when placed on the left, and read as two captions.
+    Text(text, position: Position.Absolute, left: left, bottom: bottom,
+         translateX: toRight ? "9px" : "calc(-100% - 9px)", whiteSpace: WhiteSpace.Nowrap,
+         fontSize: FontSize.ChartTick, fontWeight: FontWeight.ChartStrong, color: color, lineHeight: 1, bg: Colors.ChartSurface, px: 1);
+  }
+}

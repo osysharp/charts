@@ -1,0 +1,4 @@
+namespace Osysharp.Charts;
+
+/// Points without a connecting line. For a series whose x-positions are samples rather than a sequence.
+[AllowAnonymous] component Scatter(string label, double[] values, string? color = null, MarkKind kind = MarkKind.Scatter) : Mark;

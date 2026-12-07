@@ -1,0 +1,97 @@
+namespace Osysharp.Charts;
+
+/// The resolved chart: everything `Chart` works out, in one value, for every piece below it.
+///
+/// Not author-facing. An app writes `Chart(…) { Column(…); Axis(…); }` and never names this. It exists because the
+/// chart's pieces form a deep chain (`Chart` → `ChartBody` → `Plot` → `HoverBand` → `HoverCell` → `Readout`) and
+/// nearly every one of them needs most of the same facts. Passed individually, those facts would make for long
+/// signatures, and adding one would mean editing every signature and call site along the chain.
+///
+/// A parameter object, deliberately, rather than an ambient provide/inject value. An ambient value would remove the
+/// parameter from the signatures, and with it the only visible statement of what a piece depends on.
+///
+/// `Marks` is the full list, including hidden series. The scale is computed over the visible subset before this is
+/// built (`Lo`/`Top`/`Ticks` already account for it), but the list itself stays whole because a palette slot follows
+/// the series: hiding series 2 must not repaint series 3 to 8. `Mark.VisibleOf(c.Marks, c.Hidden)` is how a drawing
+/// pass gets the subset, and `Mark.SlotOf` is always asked of `Marks`.
+public class ChartCtx {
+  /// The chart's title, or "" — what its keyboard stop is called (`ValuesLabel`).
+  public string Title;
+  /// Every series as written, hidden ones included (see the note above).
+  public Mark[] Marks;
+  /// The category names, in order.
+  public string[] Labels;
+  /// Which series are switched off, by label.
+  public string[] Hidden;
+  /// The annotations, in the order written. Not in the scale and not in the legend — see `Annotation`.
+  public Annotation[] Annotations;
+  /// The VALUE axis in force — the one the author declared for the orientation's value side, or a default.
+  public AxisDef Axis;
+
+  /// The bottom of the painted scale.
+  public double Lo;
+  /// The top of the painted scale — the highest tick, so the tallest mark meets a gridline.
+  public double Top;
+  /// The tick VALUES, top-down (the paint order for a vertical axis).
+  public double[] Ticks;
+  /// With an `AxisUnit`, what one display unit is worth in the values' own unit (3,600,000 when the ticks are said in
+  /// hours of milliseconds); 1 without one.
+  public double UnitStep;
+  /// The plot's height in px.
+  public int Height;
+
+  /// Is this chart transposed? True the moment any mark is a `Bar`.
+  public bool Horizontal;
+  /// Are the bar series stacked rather than grouped?
+  public bool Stacked;
+  /// Draw the gridlines.
+  public bool ShowGrid;
+  /// Print each value on its mark.
+  public bool ShowValues;
+  /// Stripped to just the marks — no card, no axes, no legend, no hover (`chrome: Bare`).
+  public bool Bare;
+  /// Draw the value-axis strip.
+  public bool HasValueAxis;
+  /// Draw the category strip.
+  public bool HasCategoryAxis;
+
+  /// What the keyboard stop is called — the chart's title, then what it holds.
+  internal static string ValuesLabel(ChartCtx c) { return c.Title != "" ? $"{c.Title} values" : "Chart values"; }
+
+  /// How wide the readout for one category will paint: its widest line, plus its own padding.
+  ///
+  /// Measured from the text, not from the box. Asking `Layout.Width` for the readout's own width from inside the
+  /// readout depends on the very element being positioned, so the value can lag its content by a layout pass.
+  /// `Layout.TextWidth` is a pure function of the string and the font, so there is nothing to lag.
+  ///
+  /// This must mirror `ReadoutBody`'s lines exactly: the category, then one row per visible mark, each
+  /// `swatch(8) + gap(8) + "<label> <value>"`. Describing one box in two places is the price of not measuring the box
+  /// itself; if the two drift apart, the readout overhangs the plot edge.
+  internal static double ReadoutWidth(ChartCtx c, int index) {
+    var w = index < c.Labels.Length ? (Layout.TextWidth(c.Labels[index]) ?? 0.0) : 0.0;
+    foreach (var m in Mark.VisibleOf(c.Marks, c.Hidden)) {
+      if (index < m.Values.Length) {
+        var line = (Layout.TextWidth(Mark.ReadoutLine(m, index, c.Axis)) ?? 0.0) + 16.0;
+        if (line > w) { w = line; }
+      }
+    }
+    // The markers on this category, one line each, with no swatch (`ReadoutBody`).
+    foreach (var l in MarkerPlace.LinesAt(c, index)) {
+      var line = Layout.TextWidth(l) ?? 0.0;
+      if (line > w) { w = line; }
+    }
+    // `Px = 3` on the readout — 12px of padding each side.
+    return w > 0.0 ? w + 24.0 : 0.0;
+  }
+
+  /// The readout as one sentence, for the live region: "Jan: Revenue 42K, Target 40K". The same lines `ReadoutBody`
+  /// shows, in the same order and with the same hidden series left out, so what is heard is what is seen.
+  internal static string ReadoutWords(ChartCtx c, int index) {
+    var lines = Mark.VisibleOf(c.Marks, c.Hidden).Where(m => index < m.Values.Length).Select(m => Mark.ReadoutLine(m, index, c.Axis)).ToList();
+    var said = string.Join(", ", lines);
+    // The markers there, after the series: "14 Oct: Downtime 3; platform 0.9.16, Admin 2.4.0".
+    var marked = MarkerPlace.LinesAt(c, index);
+    if (marked.Count > 0) { said = said == "" ? string.Join(", ", marked) : $"{said}; {string.Join(", ", marked)}"; }
+    return index < c.Labels.Length ? $"{c.Labels[index]}: {said}" : said;
+  }
+}

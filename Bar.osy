@@ -1,0 +1,14 @@
+namespace Osysharp.Charts;
+
+/// HORIZONTAL bars — the transpose of `Column`, and the right form whenever the category NAMES are long or there
+/// are many of them: "Enterprise renewals" fits beside a bar and does not fit under a column, and twenty rows scroll
+/// where twenty columns crush.
+///
+/// A `Bar` turns the whole chart; it is not a mark you mix in. The value axis moves to the bottom, the categories
+/// run down the left and the gridlines stand vertical, so a `Bar` and a `Column` in one chart would need two
+/// coordinate systems at once. The kit treats the chart as horizontal as soon as any mark is a `Bar`.
+///
+/// The axis follows the orientation: in a horizontal chart `Axis(side: AxisSide.Bottom)` is the VALUE axis (format, min/max,
+/// ticks, title) and `Axis(side: AxisSide.Left)` names the categories — exactly the other way round from a column chart, and
+/// exactly where each one is on the screen.
+[AllowAnonymous] component Bar(string label, double[] values, string? color = null, MarkKind kind = MarkKind.Bar) : Mark;

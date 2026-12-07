@@ -1,0 +1,10 @@
+namespace Osysharp.Charts;
+
+/// What the values on an axis are given IN, when the chart is to say them in a unit of its own choosing (`AxisDef.Unit`).
+///
+/// `Milliseconds`: a duration, said in ms, s, min or h. `Bytes`: an amount of data, said in binary units (B, KiB, MiB,
+/// GiB, TiB). The axis picks ONE display unit from the largest value it has to reach and steps in round numbers OF IT,
+/// so 19.5 h of milliseconds reads 0, 5, 10, 15, 20 h rather than 0 to 80M, and 900 KiB reads 0 to 1000 KiB. Each value
+/// in the readout, the table and a mark's name is said in the largest unit it reaches itself ("3.2 h", "45 s",
+/// "240 KiB", "1.5 GiB"). `None` (the default) leaves the numbers to `Format`.
+public enum AxisUnit { None, Milliseconds, Bytes }

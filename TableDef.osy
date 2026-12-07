@@ -1,0 +1,14 @@
+namespace Osysharp.Charts;
+
+/// The same data as rows.
+///
+/// It is also the accessibility answer, and a better one than more `aria-label`s. Every mark already names itself
+/// ("Revenue: £42,000"), which is right when a reader is on that mark and useless for the questions they actually
+/// have: "which month was highest?", "what were the other five?". Those are answered by structure:
+/// `UiRole.Grid` / `UiRole.GridRow` / `UiRole.ColumnHeader` / `UiRole.GridCell` let a screen reader read by position
+/// and announce a cell with its column header, and let a sighted reader select and copy. The table reuses the marks'
+/// own formatting (`AxisDef.Formatted`, the series' `Label`), so it cannot disagree with the picture.
+public class TableDef {
+  /// `Below` the chart (the default), or `Instead` of it.
+  public TablePos Position = TablePos.Below;
+}

@@ -61,17 +61,17 @@ component Chart(
   // uses; the chart derives everything else from it.
   string[] hidden = [];
 
-  action ToggleSeries(string label) { hidden = Toggled(hidden, label); }
+  action ToggleSeries(string label) { hidden = LegendDef.Toggled(hidden, label); }
 
   // One point of definition for "bare has no legend": forcing the position means the legend component, its
   // interactive toggle and the four placements all follow, with no `!bare` check to forget in one of them.
-  live var legend = bare ? new LegendDef { Position = LegendPos.None } : LegendOf(legends);
-  live var horizontal = IsHorizontal(marks);
+  live var legend = bare ? new LegendDef { Position = LegendPos.None } : LegendDef.FirstOf(legends);
+  live var horizontal = Mark.IsHorizontal(marks);
   // The value axis is found by side, not by position. `axes[0]` would only be right while the author happens to write
   // the value axis first: with `Axis(side: AxisSide.Bottom); Axis(side: AxisSide.Left, ticks: 8);` the 8 would go to the bottom axis.
-  // `ValueAxisOf` also returns a default when none is declared, so every reader below can ask for
+  // `AxisDef.ValueAxisOf` also returns a default when none is declared, so every reader below can ask for
   // `vaxis.Format`/`.Ticks`/`.Grid` without first checking whether there is an axis at all.
-  live var vaxis = ValueAxisOf(axes, horizontal);
+  live var vaxis = AxisDef.ValueAxisOf(axes, horizontal);
   live var tickCount = vaxis.Ticks;
   // One scale, derived once and read by every layer: the axis, the gridlines and the marks cannot disagree about
   // where a value sits.
@@ -79,24 +79,24 @@ component Chart(
   // A declared Min/Max pins the domain; null derives it from the data, which is the default and nearly always right.
   // The scale is over the visible series, which is what makes toggling worth having: switch off the tallest and the
   // rest expand to fill the plot instead of huddling at the bottom of a scale set by something no longer on screen.
-  // Colours do not follow: a series keeps its palette slot whether it is showing or not (`SlotOf` is asked over the
+  // Colours do not follow: a series keeps its palette slot whether it is showing or not (`Mark.SlotOf` is asked over the
   // full mark list), so hiding series 2 does not repaint series 3 to 8.
-  live var visible = VisibleMarks(marks, hidden);
-  live var lo = FloorOf(visible, vaxis.Min);
+  live var visible = Mark.VisibleOf(marks, hidden);
+  live var lo = Mark.FloorOf(visible, vaxis.Min);
   live var rawHi = vaxis.Max != null ? (double)vaxis.Max
-                                     : (stacked ? MaxStackedOf(visible) : MaxOf(visible));
+                                     : (stacked ? Mark.MaxStackedOf(visible) : Mark.MaxOf(visible));
   // A pinned top is honoured exactly: rounding it up to a nicer number would overrule the one number the author
   // stated. Unpinned, the top is the highest round tick, so the tallest mark meets a gridline.
   // With a `Unit`, the round steps are round in the display unit (0, 5, 10, 15, 20 h), not in the unit the values
   // are given in (0, 20M, 40M ms).
-  live var top = vaxis.Max != null ? (double)vaxis.Max : UnitScaleTop(lo, rawHi, tickCount, vaxis.Unit);
-  live var ticks = vaxis.Max != null ? TicksBetween(lo, top, tickCount) : UnitTicksOf(lo, rawHi, tickCount, vaxis.Unit);
-  // The one display unit every tick is said in (`TickSaid`): the one the data reaches, which the ticks were rounded in.
-  live var unitStep = AxisUnitStep(lo, rawHi, vaxis.Unit);
+  live var top = vaxis.Max != null ? (double)vaxis.Max : AxisDef.UnitScaleTop(lo, rawHi, tickCount, vaxis.Unit);
+  live var ticks = vaxis.Max != null ? AxisDef.TicksBetween(lo, top, tickCount) : AxisDef.UnitTicksOf(lo, rawHi, tickCount, vaxis.Unit);
+  // The one display unit every tick is said in (`AxisDef.TickSaid`): the one the data reaches, which the ticks were rounded in.
+  live var unitStep = AxisDef.StepFor(lo, rawHi, vaxis.Unit);
   live var showGrid = vaxis.Grid && !bare;
   // Which strips are drawn. The VALUE axis is on the orientation's value side and is drawn unless the author
   // declared axes and left that side out; the CATEGORY strip is drawn whenever there are labels to put in it.
-  live var hasValueAxis = !bare && (axes.Length == 0 || AnySide(axes, horizontal ? AxisSide.Bottom : AxisSide.Left));
+  live var hasValueAxis = !bare && (axes.Length == 0 || AxisDef.AnySide(axes, horizontal ? AxisSide.Bottom : AxisSide.Left));
   live var hasCategoryAxis = !bare && labels.Length > 0;
   live var hasTable = tables.Length > 0;
   // `Instead` replaces the picture; `Below` (the default) sits under it. One declared table wins — a chart with two
@@ -163,7 +163,7 @@ component Chart(
 [AllowAnonymous]
 [Composable]
 [Part]
-component ChartBody(ChartCtx c) {
+internal component ChartBody(ChartCtx c) {
   render {
     // THE PLOT KEEPS ITS GEOMETRY: its marks are drawn in coordinates that run left to right (a `Path`, a
     // canvas), so the body — axes, plot, ticks — is one left-to-right island on an Arabic page, the physical escape
@@ -227,16 +227,13 @@ component ChartBody(ChartCtx c) {
 [AllowAnonymous]
 [Composable]
 [Part]
-component ChartLegend(ChartCtx c, LegendDef legend, bool vertical, Action<string> onToggle) {
+internal component ChartLegend(ChartCtx c, LegendDef legend, bool vertical, Action<string> onToggle) {
   render {
     if (c.Marks.Length > 1 && legend.Position != LegendPos.None) {
       SeriesLegend(marks: c.Marks, hidden: c.Hidden, interactive: legend.Interactive, vertical: vertical, onToggle: onToggle);
     }
   }
 }
-
-/// True when any declared axis sits on this side.
-bool AnySide(AxisDef[] axes, AxisSide side) { return axes.Any(a => a.Side == side); }
 
 /// The value axis — the round numbers down the left edge.
 ///
@@ -245,7 +242,7 @@ bool AnySide(AxisDef[] axes, AxisSide side) { return axes.Any(a => a.Side == sid
 [AllowAnonymous]
 [Composable]
 [Part]
-component ValueAxis(double[] ticks, int height, AxisDef axis, double step = 1.0) {
+internal component ValueAxis(double[] ticks, int height, AxisDef axis, double step = 1.0) {
   render {
     Stack(shrink: 0) {
       // Labels are positioned absolutely, at the same fractions the gridlines use, rather than distributed with
@@ -255,18 +252,11 @@ component ValueAxis(double[] ticks, int height, AxisDef axis, double step = 1.0)
       // makes every number on the chart suspect.
       Box(position: Position.Relative, h: height, w: 52, shrink: 0) {
         foreach (var i in Enumerable.Range(0, ticks.Length)) {
-          TickLabel_(text: TickSaid(ticks[i], axis, step), top: $"{TickPct(i, ticks.Length)}%");
+          TickLabel_(text: AxisDef.TickSaid(ticks[i], axis, step), top: $"{AxisDef.TickPct(i, ticks.Length)}%");
         }
       }
     }
   }
-}
-
-/// Where tick `i` of `n` sits down the axis, as a percentage — the SAME fractions `justify: Justify.Between` puts the
-/// gridlines at, so the two cannot drift.
-double TickPct(int i, int n) {
-  if (n <= 1) { return 0.0; }
-  return (double)i * 100.0 / (double)(n - 1);
 }
 
 /// One tick label, centred ON its gridline rather than hanging below it.
@@ -276,7 +266,7 @@ double TickPct(int i, int n) {
 [AllowAnonymous]
 [Composable]
 [Part]
-component TickLabel_(string text, string top) {
+internal component TickLabel_(string text, string top) {
   variants { base { TranslateY = "-50%"; } }
   render {
     // `TabularNums` because this IS a column of numbers: proportional digits make `121` and `999` different widths
@@ -294,11 +284,11 @@ component TickLabel_(string text, string top) {
 [AllowAnonymous]
 [Composable]
 [Part]
-component ValueAxisH(double[] ticks, AxisDef axis, double step = 1.0) {
+internal component ValueAxisH(double[] ticks, AxisDef axis, double step = 1.0) {
   render {
     Box(position: Position.Relative, w: "100%", h: 16) {
       foreach (var i in Enumerable.Range(0, ticks.Length)) {
-        TickLabelH_(text: TickSaid(Ascending(ticks)[i], axis, step), left: $"{TickPct(i, ticks.Length)}%");
+        TickLabelH_(text: AxisDef.TickSaid(AxisDef.Ascending(ticks)[i], axis, step), left: $"{AxisDef.TickPct(i, ticks.Length)}%");
       }
     }
   }
@@ -308,7 +298,7 @@ component ValueAxisH(double[] ticks, AxisDef axis, double step = 1.0) {
 [AllowAnonymous]
 [Composable]
 [Part]
-component TickLabelH_(string text, string left) {
+internal component TickLabelH_(string text, string left) {
   variants { base { TranslateX = "-50%"; } }
   render {
     Text(text, fontSize: FontSize.ChartTick, color: Colors.ChartMuted, lineHeight: 1, position: Position.Absolute, top: 2, left: left);
@@ -322,7 +312,7 @@ component TickLabelH_(string text, string left) {
 [AllowAnonymous]
 [Composable]
 [Part]
-component CategoryAxisV(string[] labels, int height) {
+internal component CategoryAxisV(string[] labels, int height) {
   render {
     Stack(w: 84, shrink: 0, h: height, gap: 2) {
       foreach (var l in labels) {
@@ -351,7 +341,7 @@ component CategoryAxisV(string[] labels, int height) {
 [AllowAnonymous]
 [Composable]
 [Part]
-component CategoryAxis(string[] labels) {
+internal component CategoryAxis(string[] labels) {
   render {
     // Both measurements are nullable and both fall back: the server has no font and no box, so it paints every label
     // and the client thins them on its first pass. An axis that rendered nothing until measured would flash empty on
@@ -359,23 +349,13 @@ component CategoryAxis(string[] labels) {
     //
     // This folds over every label's measured width. Character count is not a usable stand-in: "IIII" and "WWWW" have
     // the same length and are nearly a factor of two apart in painted width.
-    var widest = WidestLabel(labels);
-    var step = LabelStep(widest, (Layout.Width ?? 600.0) / (double)labels.Length);
+    var widest = AxisDef.WidestLabel(labels);
+    var step = AxisDef.LabelStep(widest, (Layout.Width ?? 600.0) / (double)labels.Length);
     Box(position: Position.Relative, w: "100%", h: 16) {
       foreach (var i in Enumerable.Range(0, labels.Length)) {
-        if (i % step == 0) { TickLabelH_(text: labels[i], left: $"{SlotPct(i, labels.Length)}%"); }
+        if (i % step == 0) { TickLabelH_(text: labels[i], left: $"{ChartScale.SlotPct(i, labels.Length)}%"); }
       }
     }
   }
 }
 
-/// Where slot `i` of `n` has its CENTRE, as a percentage of the axis.
-///
-/// Not `TickPct`: a tick is a position on a continuous scale, so ticks sit at the ends (`i/(n-1)`, first at 0% and
-/// last at 100%). A category owns a slot, so its label belongs at that slot's middle (`(i + 0.5)/n`), which is where
-/// `PointsOf` puts its point and where a column's box is centred. The tick formula would pin the first label to the
-/// left edge of the plot, half a slot from the mark it names.
-double SlotPct(int i, int n) {
-  if (n <= 0) { return 0.0; }
-  return ((double)i + 0.5) * 100.0 / (double)n;
-}

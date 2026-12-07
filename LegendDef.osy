@@ -1,0 +1,37 @@
+namespace Osysharp.Charts;
+
+/// The legend.
+public class LegendDef {
+  /// Which edge it sits on. `Bottom` is the default and is right for most charts: a legend above the plot separates
+  /// the title from the picture it names.
+  public LegendPos Position = LegendPos.Bottom;
+
+  /// CLICK A SERIES TO HIDE IT, and click again to bring it back.
+  ///
+  /// Off by default, because an affordance that looks live must be live. A legend that responds to a click is a
+  /// control, and on a chart printed into a report it promises something the reader cannot use. Turn it on where the
+  /// chart is something people work with.
+  ///
+  /// The scale follows. Hiding the tallest series rescales the axis, which is what makes toggling useful: the remaining
+  /// series expand to fill the plot instead of huddling at the bottom of a scale set by something no longer on screen.
+  /// Colours do not follow: a series keeps its palette slot whether or not it is showing, so hiding series 2 does not
+  /// repaint series 3 to 8 under a reader who had learned what orange meant.
+  public bool Interactive = false;
+
+  /// Is this series switched off?
+  internal static bool IsHidden(string[] hidden, string label) { return hidden.Contains(label); }
+
+  /// The hidden set with `label` flipped — the whole of what a toggle does.
+  ///
+  /// Returns a NEW array rather than mutating one: the field it lands in is what the chart re-derives from, and a
+  /// mutation in place is a change the reactive graph has no edge for.
+  internal static string[] Toggled(string[] hidden, string label) {
+    if (hidden.Contains(label)) { return hidden.Where(h => h != label).ToArray(); }
+    var one = new List<string>();
+    one.Add(label);
+    return hidden.Concat(one).ToArray();
+  }
+
+  /// The legend in force — the one the author declared, or the default when they declared none.
+  internal static LegendDef FirstOf(LegendDef[] legends) { return legends.FirstOrDefault() ?? new LegendDef(); }
+}

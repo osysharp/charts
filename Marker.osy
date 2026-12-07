@@ -1,0 +1,21 @@
+namespace Osysharp.Charts;
+
+/// AN EVENT ON THE CATEGORY AXIS — a line straight across the plot at one category: a release, a migration, the day a
+/// price changed. It marks WHEN something happened, where a `Rule` marks a VALUE.
+///
+///     Marker(category: "Oct 14", label: "0.9.16");
+///
+/// Drawn dashed in the annotation ink, from the plot's foot to its top, with its label at the top. It crosses the CATEGORY
+/// axis, so it is vertical on a column or line chart and horizontal on a `Bar` chart — the opposite of a `Rule`.
+///
+/// ⚑ It names its category by NAME, like a `Note`, and a name the chart does not have is said on the chart rather than
+/// dropped.
+///
+/// ⚑ LABELS NEVER OVERLAP AND NEVER LEAVE THE PLOT (`MarkerPlace.PlacesOf`, markers.osy). Markers on one category are drawn as ONE
+/// line whose label names them all, shortened to "first +N" when the whole does not fit. Labels are measured and laid out
+/// left to right in two staggered rows, each pulled inside the plot's edges; a label that still has no room is not drawn,
+/// and its line keeps its name in the hover readout. `lines` is what that readout says, one line each:
+///
+///     Marker(category: "Oct 14", lines: ["platform 0.9.16", "Admin 2.4.0"]);   // a plain line, named on hover
+[AllowAnonymous] component Marker(string category, string label = "", string? color = null,
+                                  AnnotationKind kind = AnnotationKind.Marker, string[]? lines = null) : Annotation;

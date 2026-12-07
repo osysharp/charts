@@ -1,0 +1,12 @@
+namespace Osysharp.Charts;
+
+/// A REFERENCE LINE across the plot at one value — a target, a limit, a budget, last year's average.
+///
+///     Rule(value: 60000.0, label: "Target");
+///
+/// Drawn dashed, in the annotation ink rather than a palette hue, so it never reads as a series. It follows the
+/// orientation: horizontal on a column chart, vertical on a `Bar` chart, because it always crosses the VALUE axis.
+///
+/// The label sits at the end of the line, clear of the plot edge.
+[AllowAnonymous] component Rule(double value, string label = "", string? color = null,
+                                AnnotationKind kind = AnnotationKind.Rule) : Annotation;

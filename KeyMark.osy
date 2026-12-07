@@ -1,0 +1,24 @@
+namespace Osysharp.Charts;
+
+/// The keyboard's (or a tap's) crosshair and readout over its category: shown until the pointer comes anywhere over
+/// the band, so the pointer's own readout is the only one on the chart. Without it a press on one day and the pointer
+/// then on another painted two cards side by side.
+///
+/// It is a wrapper the size of its cell, so the crosshair and the readout inside it sit exactly where the pointer's
+/// pair does. Hiding it is a `Display` change on the wrapper, which is what makes it total: the readout inside is shown
+/// by state (`shown`), and a state cannot be overruled by a hover on the band any other way.
+[AllowAnonymous]
+[Composable]
+[Part]
+internal component KeyMark(ChartCtx c, int index, bool horizontal = false, double plotW = 0.0, int count = 0) {
+  variants {
+    base { Display = Display.Block; Position = Position.Absolute; Top = 0; Bottom = 0; Left = 0; Right = 0; PointerEvents = PointerEvents.None;
+           inside HoverBand.Hover { Display = Display.None; } }
+  }
+  render {
+    Box() {
+      Crosshair(horizontal: horizontal, shown: true);
+      Readout(c: c, index: index, horizontal: horizontal, plotW: plotW, count: count, shown: true);
+    }
+  }
+}

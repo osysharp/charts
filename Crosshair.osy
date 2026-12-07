@@ -1,0 +1,23 @@
+namespace Osysharp.Charts;
+
+/// The rule through the hovered category. `PointerEvents = None` so it can never take the pointer from the cell that
+/// reveals it — which would make it flicker as the pointer crossed its own 1px.
+[AllowAnonymous]
+[Composable]
+[Part]
+internal component Crosshair(bool horizontal = false, bool shown = false) {
+  variants {
+    base { Opacity = 0; Transition = Motion.ChartFade; Position = Position.Absolute; Bg = Colors.ChartCross; PointerEvents = PointerEvents.None;
+           Top = 0; Bottom = 0; Left = "50%"; W = 1;
+           inside HoverCell.Hover { Opacity = 1; } }
+    // The transpose: a bar chart's crosshair runs along the row, not down it.
+    //
+    // Every geometry property the base sets is answered here, including the two that go back to `auto`. The two
+    // orientations share the colour, the fade and the pointer rule, and nothing about shape: leaving `Bottom`/`W`
+    // unanswered would give a horizontal rule that is also full-height and 1px wide.
+    horizontal { Top = "50%"; Bottom = "auto"; Left = 0; Right = 0; W = "auto"; H = 1; }
+    // The keyboard's point, inside a `KeyMark` (see `HoverBand`).
+    shown { Opacity = 1; }
+  }
+  render { Box(); }
+}

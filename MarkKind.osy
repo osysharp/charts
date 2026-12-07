@@ -1,0 +1,23 @@
+namespace Osysharp.Charts;
+
+//
+// Bodyless components whose base type names the shape they contribute. They are written as children of `Chart`,
+// which reads as the picture being described rather than as an array literal being assembled:
+//
+//     Chart(title: "Revenue", labels: months) {
+//       Column(label: "2024", values: last);
+//       Line(label: "2025", values: current);
+//       Axis(side: AxisSide.Left);
+//     }
+
+/// What a mark draws as. A closed vocabulary, like `AxisSide` and `LegendPos` beside it.
+///
+/// An enum rather than a string, so the compiler checks decisions about a mark's kind. `Mark.IsBarKind` switches on it
+/// with no `_` arm, so a new member fails the build there, at the site that has to decide about it, instead of
+/// silently drawing nothing.
+///
+/// `Candle` is the one member nothing compares against, and that is deliberate. Candle-specific data lives on
+/// `CandleMark` and is selected by type, so this member's job is to keep a candle from matching any of the five
+/// style passes. Without it a `CandleMark` would keep the inherited `Line` default and the line pass would draw a
+/// curve through the closes.
+public enum MarkKind { Line, Area, Column, Bar, Scatter, Candle }

@@ -1,0 +1,51 @@
+namespace Osysharp.Charts;
+
+/// The readout — the category, then every series' value in it, each beside its own swatch.
+///
+/// Every series at once, not just the one under the pointer: comparing series AT a category is the question a
+/// multi-series chart exists to answer, and answering it one series at a time makes the reader do the join.
+[AllowAnonymous]
+[Composable]
+[Part]
+internal component Readout(ChartCtx c, int index, bool horizontal = false, double plotW = 0.0, int count = 0, bool shown = false) {
+  variants {
+    base { Display = Display.None; Position = Position.Absolute; Top = 2; Left = "50%";
+           Bg = Colors.ChartTipBg; Color = Colors.ChartTipInk; Px = 3; Py = 2; Rounded = 6; WhiteSpace = WhiteSpace.Nowrap;
+           Z = ZIndex.ChartTip; PointerEvents = PointerEvents.None;
+           inside HoverCell.Hover { Display = Display.Flex; } }
+    // On a horizontal chart the readout anchors to the LEFT of the plot rather than centring on the pointer: a bar
+    // chart's rows are short, so a centred box would sit on top of the bar it is describing. The centring transform
+    // moves to the other axis with it.
+    horizontal { Left = 2; Top = "50%"; TranslateY = "-50%"; }
+    // The keyboard's point, inside a `KeyMark` (see `HoverBand`). Shown by state, so Escape hides it through
+    // `HoverBand`'s `onEscape`.
+    shown { Display = Display.Flex; }
+  }
+  render {
+    // The readout shifts itself inward at the plot edge. Centred on its cell, a long series name on a narrow chart
+    // would hang past the first or last category and be clipped by the plot, hiding exactly the label the reader
+    // hovered to read.
+    //
+    // The decision is a measurement, not a category-index rule: whether it fits depends on this readout's painted width
+    // in this plot, and "Enterprise renewals: £184,000" and "EMEA: £12" need very different room at the same position.
+    // The readout's width comes from `ChartCtx.ReadoutWidth`; `plotW` arrives from `HoverBand`, whose root spans the plot.
+    //
+    // `translateX` is an element prop here, not a `variants` entry, because a variants dimension is keyed by an
+    // enum-typed parameter and cannot carry a computed value. The centring is unchanged (`-50%` of the readout's own
+    // width against the cell's midpoint); the shift is added to it, and is zero except in cells that would overflow.
+    var w = ChartCtx.ReadoutWidth(c, index);
+    var half = w / 2.0;
+    var centre = count > 0 ? ((double)index + 0.5) * plotW / (double)count : 0.0;
+    var overLeft = half - centre;                  // > 0 → hangs past the plot's left edge
+    var overRight = centre + half - plotW;         // > 0 → hangs past the right edge
+    // On the server (or before the first measurement) both widths are 0 and the shift is 0, giving the centred
+    // placement; the client's first pass corrects the edges.
+    var shift = plotW <= 0.0 || w <= 0.0
+                  ? 0.0
+                  : (overLeft > 0.0 ? overLeft : (overRight > 0.0 ? 0.0 - overRight : 0.0));
+    // The horizontal chart already anchors to the plot's left edge, so it has nothing to flip.
+    Box(translateX: horizontal ? "0" : $"calc(-50% + {shift}px)") {
+      ReadoutBody(c: c, index: index);
+    }
+  }
+}

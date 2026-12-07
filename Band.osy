@@ -1,0 +1,10 @@
+namespace Osysharp.Charts;
+
+/// A SHADED BAND between two values — an acceptable range, a control limit, a forecast envelope.
+///
+///     Band(from: 55000.0, to: 65000.0, label: "Target range");
+///
+/// Drawn BEHIND the marks, washed at low opacity for the reason an `Area` is: opacity blends with whatever surface
+/// is really there, so one declaration is right on a light theme and on a dark one.
+[AllowAnonymous] component Band(double from, double to, string label = "", string? color = null,
+                                AnnotationKind kind = AnnotationKind.Band) : Annotation;

@@ -1,0 +1,110 @@
+namespace Osysharp.Charts;
+
+//
+// One mechanism for every mark kind. The obvious build is a tooltip per mark (a box inside each column, another
+// inside each dot), which gives subtly different behaviour per kind and does not work for a line at all, because a
+// line has no element at the point you are pointing at.
+//
+// Instead the plot carries an invisible band of one full-height cell per category. Hovering a cell reveals a
+// crosshair and a readout naming every series' value in that category. That is the shared-crosshair behaviour a
+// line chart wants, and it is right for columns and dots too, so a reader who learns it on a bar chart already knows
+// it on a line chart.
+//
+// It needs no JavaScript. `inside HoverCell.Hover { Display = Display.Flex; }` is an ancestor-conditioned variant that
+// compiles to a descendant `:hover` CSS rule: no pointer handler, no coordinate arithmetic and no measurement. That is
+// only possible because the marks are elements; on a `<canvas>` it would be hit-testing against pixel coordinates.
+//
+// The readout is the keyboard's too (WCAG 2.1.1). The band is ONE tab stop: arriving shows the first category's
+// readout, the arrows move it category by category, Home and End jump to the ends, Escape hides it and focus leaving
+// hides it. Each shown point is said through a live region in the readout's own words (`ChartCtx.ReadoutWords`), so a screen
+// reader hears what a sighted reader sees. One stop rather than one per category: a twelve-month chart would
+// otherwise cost twelve Tab presses to get past.
+//
+// ONE READOUT AT A TIME. The keyboard's (and a tap's) crosshair and readout are a second pair in their cell, inside a
+// `KeyMark` that hides while the pointer is anywhere over the band, so a pressed day and the day the pointer is over
+// never show two readouts side by side. The pointer's readout is the one a mouse reader is looking at; the live region
+// still says the pressed point.
+//
+// The readout is a `Display` reveal, not an `Opacity` one, because it is CONTENT shown on hover: the platform hides
+// such a reveal on Escape with the pointer still over it (WCAG 1.4.13), which it does for `Display` reveals only. The
+// crosshair is a 1px paint marking where the pointer is, not content, so it keeps its fade.
+
+/// The hover band — one invisible cell per category, laid over the whole plot — and the chart's one keyboard stop.
+///
+/// It sits on top, so the band receives the pointer, not the marks beneath it. That is deliberate: a per-mark hover
+/// would fire over a bar and stay silent between bars. The marks keep their `role` and `aria-label`, and pointer
+/// events do not affect the accessibility tree, so screen-reader users still read the marks one by one.
+[AllowAnonymous]
+[Composable]
+[Part]
+internal component HoverBand(ChartCtx c, int count) {
+  // The band's own root is what `KeyMark`'s `inside HoverBand.Hover` names, and on the platforms this kit's floor admits
+  // a root wears that class only when its component declares a `variants` block — without one the pressed day's card
+  // never gave way to the pointer's. So the band's placement lives here.
+  variants { base { Position = Position.Absolute; Top = 0; Bottom = 0; Left = 0; Right = 0; } }
+  // The keyboard's point: which category the readout is at, and whether it is shown. Shown only while the band has
+  // the keyboard, so it can never be left open on a chart nobody is reading.
+  int at = 0;
+  bool reading = false;
+
+  // Arriving starts at the first category, every time: a reader who left and came back is not asked to remember where.
+  action Arrive() { at = 0; reading = true; }
+  // A press on a cell shows THAT category. A pointer's press (a tap above all, which has no hover to read by) first
+  // focuses the band, which arrives at the first category; its click comes after, and moves the readout to the cell
+  // that was pressed. Without it a tap on any day showed the first day's readout, beside the tapped one's.
+  action Pick(int index) { at = index; reading = true; }
+  action Leave() { reading = false; }
+  action Dismiss() { reading = false; }
+  // Every arrow moves, along the category axis in either orientation (Right and Down are "next" on a column chart and
+  // a bar chart alike), and stops at the ends rather than wrapping. A press after Escape brings the readout back at
+  // the point it moved to.
+  action Step(string key) {
+    if (key == "Right" || key == "Down") { at = Math.Min(at + 1, count - 1); }
+    if (key == "Left" || key == "Up") { at = Math.Max(at - 1, 0); }
+    if (key == "Home") { at = 0; }
+    if (key == "End") { at = count - 1; }
+    reading = true;
+  }
+
+  render {
+    // The band runs along the category axis: a row of full-height cells on a column chart, a stack of full-width cells
+    // on a bar chart. It is one cell component either way, because `inside HoverCell.Hover { … }` names a component, so
+    // a second cell component would need a second crosshair and readout to name it. Orientation is a prop, and each
+    // piece handles it where it fits best: the cell in its render (a Row or a Stack), the crosshair and the readout in
+    // a `horizontal` variant block.
+    //
+    // The plot's own width is measured here and passed down. This component's root fills the plot, which is what makes
+    // the number the plot's rather than the page's; that needs both `[Composable]` above and a root that spans the
+    // plot. Measured against a larger ancestor, every flip decision below would wrongly conclude that the readout fits.
+    //
+    // `Layout.Width` is null on the server, where nothing is painted yet. The fallback keeps the centred placement, and
+    // the client's first pass corrects the edges.
+    var plotW = Layout.Width ?? 0.0;
+    var shownAt = reading ? at : -1;
+    // `onEscape` is bound only while the readout is shown, so the page's other Escape handlers are untouched the rest
+    // of the time; `onBlurWithin` hides it the moment the keyboard goes elsewhere.
+    Box(position: Position.Absolute, inset: 0, role: UiRole.Group, label: ChartCtx.ValuesLabel(c),
+        keys: [Left, Right, Up, Down, Home, End], onKeyDown: Step,
+        onFocus: Arrive, onBlurWithin: Leave, onEscape: reading ? Dismiss : null) {
+      if (c.Horizontal) {
+        Stack(position: Position.Absolute, inset: 0) {
+          foreach (var i in Enumerable.Range(0, count)) {
+            HoverCell(c: c, index: i, plotW: plotW, count: count, shown: i == shownAt, onPick: Pick);
+          }
+        }
+      } else {
+        Row(position: Position.Absolute, inset: 0) {
+          foreach (var i in Enumerable.Range(0, count)) {
+            HoverCell(c: c, index: i, plotW: plotW, count: count, shown: i == shownAt, onPick: Pick);
+          }
+        }
+      }
+      // The live region: present from the start (a region that appears with its words is not announced), and holding
+      // the shown point's words only while it is shown. One pixel and clipped, because the readout already SHOWS them;
+      // this is the same words for a reader who cannot see the readout.
+      Box(position: Position.Absolute, w: "1px", h: "1px", overflow: Overflow.Hidden, role: UiRole.Status) {
+        if (reading) { Text(ChartCtx.ReadoutWords(c, at)); }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+namespace Osysharp.Charts;
+
+/// Where the data TABLE goes, if the chart has one.
+///
+/// `Instead` is a first-class choice, not a fallback for a broken chart. Plenty of data is really a table: a few
+/// numbers that do not trend, a set of unrelated magnitudes, anything a reader will want to copy out.
+public enum TablePos { Below, Instead }

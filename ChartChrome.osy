@@ -1,0 +1,14 @@
+namespace Osysharp.Charts;
+
+/// How much chart surrounds the marks.
+///
+/// `Bare` is the sparkline, and it is a mode rather than a second component. A sparkline is the same picture with
+/// everything that is not a mark taken away: no card, no axes, no gridlines, no legend, no visible title and no hover
+/// readout. A separate `Sparkline` component would be a second path through the same marks, and the two would drift.
+///
+/// A title is not dropped, it moves. `Chart(title: "Sales", chrome: Bare)` draws no heading and makes "Sales" the
+/// chart's accessible name, so a sparkline still announces what it is.
+///
+/// An enum rather than `bare: true` because the card chrome is a `variants` dimension, and a variants dimension is
+/// keyed by an enum-typed parameter.
+public enum ChartChrome { Card, Bare }

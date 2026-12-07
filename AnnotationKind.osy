@@ -1,0 +1,4 @@
+namespace Osysharp.Charts;
+
+/// What an annotation draws as. A closed vocabulary, like `MarkKind`.
+public enum AnnotationKind { Rule, Band, Note, Marker }

@@ -1,0 +1,5 @@
+namespace Osysharp.Charts;
+
+/// A line with the space beneath it washed in the series hue. Use for ONE series, or for a total — overlapping
+/// washes muddy into a colour that is neither series.
+[AllowAnonymous] component Area(string label, double[] values, string? color = null, MarkKind kind = MarkKind.Area) : Mark;

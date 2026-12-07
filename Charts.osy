@@ -1,4 +1,4 @@
-// Charts@1: the chart kit (`using Osysharp.Charts;`).
+// Charts@2: the chart kit (`using Osysharp.Charts;`).
 //
 // A charting library written entirely in Osy#, with no JavaScript. Every mark is an ordinary Osy# element or a
 // `Path`, drawn with plain arithmetic: no bundle, no shim and no `control` declaration.

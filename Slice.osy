@@ -1,0 +1,9 @@
+namespace Osysharp.Charts;
+
+/// A slice of a `Pie`. Written as a child, like a chart's marks:
+///
+///     Pie(title: "Revenue by channel", hole: 0.55) {
+///       Slice(label: "Direct", value: 42000.0);
+///       Slice(label: "Partner", value: 31000.0, explode: true);
+///     }
+[AllowAnonymous] component Slice(string label, double value, string? color = null, bool explode = false) : SliceDef;

@@ -1,0 +1,117 @@
+namespace Osysharp.Charts;
+
+/// Something true about the chart that is not in the data: a target, an acceptable range, the day of a release.
+///
+/// An annotation is not a series. It has no palette slot, is absent from the legend, does not affect the scale and
+/// cannot be toggled off, because none of those things is true of "the target is 60k". Modelling a target as a
+/// one-value `Line` is the usual shortcut, and it costs exactly those four properties: the legend grows an entry
+/// nobody clicks, the palette shifts under the real series, and the axis stretches to reach a number that was never
+/// measured.
+///
+/// An annotation does not move the scale. A target of 500k on a chart topping out at 73k would otherwise squash
+/// every real bar into the bottom eighth to make room for a line. Out-of-range annotations are clamped to the plot
+/// edge and say so in their accessible name ("target 500,000 (above the top of this chart)"), and a clamped rule
+/// also shows an arrow beside its label, so it does not look as if the target had been met.
+///
+/// One shape tagged with `Kind`, not the subtype treatment `Mark`/`CandleMark` got. A kind earns a type when it
+/// carries data the others cannot: a candle has four numbers per category where every other mark has one. `Rule`,
+/// `Band` and `Note` differ only in which of three small scalars they read, and the author never writes `Annotation`
+/// directly (only the three records), so three near-empty classes would buy nothing.
+public class Annotation {
+  /// Which of the three this is — set by the config record you wrote, not by hand.
+  public AnnotationKind Kind = AnnotationKind.Rule;
+  /// What it is called, on the chart and in its accessible name. Empty draws the geometry unlabelled.
+  public string Label = "";
+  /// Override the annotation ink. Null takes the kit's annotation colour, which is deliberately NOT a palette slot:
+  /// an annotation that borrows series 3's hue reads as series 3.
+  public string? Color;
+
+  /// `Rule` and `Note`: the value it sits at, on the value axis.
+  public double Value;
+  /// `Band`: the two edges. A band drawn from the larger to the smaller is the same band — they are sorted.
+  public double From;
+  public double To;
+  /// `Note` and `Marker`: which category it sits on, by NAME rather than by index.
+  ///
+  /// By name because categories are runtime data: insert a month at the front and every index-addressed note would
+  /// silently point one slot to the left. A name that no longer exists is a mismatch the chart can report, and does
+  /// (see `AnnotationMarks` in Plot.osy).
+  public string Category = "";
+  /// `Marker`: what the hover readout says about it, one line each — "platform 0.9.16", "Admin 2.4.0". The readout of
+  /// its category lists these under the series; a marker with none lists its label. So a line drawn WITHOUT a label
+  /// still names what it marks, to a reader who points at it or arrives there by the keyboard.
+  public string[]? Lines;
+
+  // ── annotations ──────────────────────────────────────────────────────────────────────────────────────────
+
+  /// The annotations of one kind, in the order written.
+  ///
+  /// A filter rather than three lists on `ChartCtx`: the author writes them interleaved and the ORDER within a kind is
+  /// the paint order, so one list preserves what they wrote and each layer takes the slice it draws.
+  internal static Annotation[] OfKind(Annotation[] all, AnnotationKind kind) { return all.Where(a => a.Kind == kind).ToArray(); }
+
+  /// A band's LOWER edge, whichever way round the author wrote it. `Band(from: 65000, to: 55000)` is the same band as
+  /// its reverse, and refusing one of the two spellings would be pedantry over a shape that has no ambiguity.
+  internal static double BandLo(Annotation a) { return a.From < a.To ? a.From : a.To; }
+  internal static 
+
+  double BandHi(Annotation a) { return a.From < a.To ? a.To : a.From; }
+
+  /// Where a category is, by name: its index, or -1 when this chart has no such category.
+  ///
+  /// -1 is a real answer, and it is not dropped silently. Categories are runtime data, so a `Note` naming one that is
+  /// not there cannot be a compile error, but a note that simply vanished would leave the author looking at a chart
+  /// that renders perfectly and is missing what they asked for. `AnnotationMarks` says so on the chart.
+  internal static int CategoryIndex(string[] labels, string category) {
+    var i = 0;
+    foreach (var l in labels) {
+      if (l == category) { return i; }
+      i = i + 1;
+    }
+    return -1;
+  }
+
+  /// An annotation's position on the value axis, clamped to the plot.
+  ///
+  /// Clamped rather than expanding the scale: a target of 500k on a chart topping out at 73k must not squash every real
+  /// bar into the bottom eighth to make room for a line. So the line pins to the edge, and `Caption` says
+  /// "above the top of this chart" in its accessible name, so the reader can tell "the target is met exactly at the
+  /// ceiling" from "the target is off the scale".
+  internal static double PctOf(double v, double lo, double top) {
+    var p = ChartScale.PercentOf(v, lo, top);
+    return p < 0.0 ? 0.0 : (p > 100.0 ? 100.0 : p);
+  }
+
+  /// True when a value falls outside the painted scale, so the drawing is a clamp rather than a position.
+  internal static bool OffScale(double v, double lo, double top) { return v < lo || v > top; }
+
+  /// What a screen reader is told about one annotation: "Target: £60,000", or "Target: £500,000 (above the top of
+  /// this chart)" when it had to be clamped.
+  ///
+  /// One definition for the same reason `Mark.ValueLabel` is one: the three kinds and two orientations are six drawing
+  /// sites, and this is the one thing among them that must not differ.
+  internal static string Caption(string label, double v, double lo, double top, AxisDef axis) {
+    var named = label != "" ? $"{label}: {AxisDef.Formatted(v, axis)}" : AxisDef.Formatted(v, axis);
+    if (v > top) { return $"{named} (above the top of this chart)"; }
+    if (v < lo) { return $"{named} (below the bottom of this chart)"; }
+    return named;
+  }
+
+  /// What a screen reader is told about a band: "Target range: £55,000 to £65,000".
+  ///
+  /// Its own function rather than two `Caption` calls joined at the call site, because a band is one thing with
+  /// two edges.
+  internal static string BandLabel(Annotation a, double lo, double top, AxisDef axis) {
+    var span = $"{AxisDef.Formatted(BandLo(a), axis)} to {AxisDef.Formatted(BandHi(a), axis)}";
+    var named = a.Label != "" ? $"{a.Label}: {span}" : span;
+    return OffScale(BandLo(a), lo, top) || OffScale(BandHi(a), lo, top)
+         ? $"{named} (clipped to the range of this chart)" : named;
+  }
+
+  /// Does this chart have any annotation of this kind?
+  ///
+  /// The annotation layers are guarded on this, and not as an optimisation. An annotation layer carries
+  /// `role: UiRole.List, label: "Annotations"`, so emitting it unconditionally would announce an empty list named
+  /// "Annotations" to screen readers on every chart, annotated or not.
+  internal static bool HasKind(Annotation[] all, AnnotationKind kind) { return all.Any(a => a.Kind == kind); }
+}

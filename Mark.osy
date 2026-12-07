@@ -1,0 +1,308 @@
+namespace Osysharp.Charts;
+
+/// One plotted series. Heterogeneous by design: a chart mixes a column series with a line, so a chart holds a
+/// `Mark[]` and each element is whatever it needs to be.
+///
+/// Two questions, two mechanisms. `Kind` answers "how does this draw": a closed vocabulary of styles, because a
+/// `Column` and a `Bar` hold identical data and differ only in which way the chart is turned. A subtype answers
+/// "what data does this carry", and exactly one mark needs one: `CandleMark` below. Modelling the styles as subtypes
+/// would be five near-empty classes replacing an exhaustively checked enum; putting the candle's extra arrays on
+/// `Mark` would give every line series three arrays it can never use.
+public class Mark {
+  /// What this series draws as — set by the config record you wrote, not by hand.
+  public MarkKind Kind = MarkKind.Line;
+  /// What the legend and the accessible name call this series. Required: a series nobody can name is a colour.
+  public string Label;
+  /// The values, one per category, in the same order as the chart's `labels`. For a CANDLE this is the CLOSE — see
+  /// `CandleMark`.
+  public double[] Values;
+  /// Override the palette slot. Null takes this mark's position in the fixed order.
+  ///
+  /// Set it explicitly when the series set changes at runtime (a filter, a picker). Colour should follow the entity,
+  /// not its rank: with slots assigned by position, removing series 2 repaints series 3 to 8, and a reader who had
+  /// learned "orange is EMEA" is now reading a different chart.
+  public string? Color;
+
+  /// What one column is called.
+  ///
+  /// A candle's column says `(close)`, because `Values` is the close, and a column headed just "AAPL" would hide that
+  /// four numbers per session were reduced to one. One column per series keeps the header row and the body rows in
+  /// structural lockstep; four columns per candle would need two loops that agree on how many cells a series
+  /// contributes.
+  internal static string ColumnTitle(Mark m) {
+    return m is CandleMark ? $"{m.Label} (close)" : m.Label;
+  }
+
+  /// One cell.
+  ///
+  /// A series shorter than the labels gets an em dash, not a zero and not a blank. Zero is a value and would be read
+  /// as one; a blank reads as a rendering failure.
+  internal static string CellValue(Mark m, int i, AxisDef axis) {
+    return i < m.Values.Length ? AxisDef.Formatted(m.Values[i], axis) : "—";
+  }
+
+  /// How many categories this chart has — the labels, or the longest series if a mark carries more values than there
+  /// are labels.
+  internal static int SlotCount(Mark[] marks, string[] labels) {
+    return Math.Max(labels.Length, marks.Max(m => m.Values.Length) ?? 0);
+  }
+
+  /// One series' line in a readout: its name and its value at this category, through the chart's one formatter.
+  internal static string ReadoutLine(Mark m, int index, AxisDef axis) { return $"{m.Label} {AxisDef.Formatted(m.Values[index], axis)}"; }
+
+  /// This mark's slot in the fixed palette order — its position among the marks as written.
+  ///
+  /// Named rather than inlined because the NAME carries the rule: a palette slot follows the SERIES, so this is asked
+  /// of the full `marks` and never of the visible subset.
+  internal static int SlotOf(Mark[] marks, Mark m) { return IndexOf(marks, m); }
+
+  /// How many column series this chart has: the number of bars that must share each category slot.
+  ///
+  /// Each column series gets its own sub-slot. Drawing every series as an overlay of the same box would put two
+  /// series' bars at the same x from the same baseline, one in front of the other, which reads as a stacked bar chart
+  /// and is wrong both ways: with North=12 and South=8 the reader sees a stack whose total looks like 12 when the
+  /// values sum to 20, and wherever South is the taller of the two, North is hidden behind it.
+  internal static int ColumnCount(Mark[] marks) { return BarsOf(marks).Length; }
+
+  /// This column series' position among the column series — which sub-slot its bars occupy inside each category.
+  ///
+  /// Counted over COLUMN marks only, so a line drawn between two column series does not push the second one's bars
+  /// into a third sub-slot and leave a gap where nothing is ever drawn.
+  internal static int ColumnIndex(Mark[] marks, Mark m) { return IndexOf(BarsOf(marks), m); }
+
+  /// What a screen reader is told about one session: all four numbers, because a candle is four numbers and reading
+  /// out only the close would describe a line chart.
+  internal static string CandleLabel(Mark m, int i, double open, double high, double low, double close, AxisDef axis) {
+    return $"{m.Label} {(close >= open ? "up" : "down")}: open {AxisDef.Formatted(open, axis)}, high {AxisDef.Formatted(high, axis)}, "
+         + $"low {AxisDef.Formatted(low, axis)}, close {AxisDef.Formatted(close, axis)}";
+  }
+
+  //
+  // Plain methods rather than logic inlined in `render`: a scale is a computation, and naming it lets the render block
+  // read as a picture. They run client-side, like everything else a component renders.
+
+  /// Does this mark draw from a baseline? True for a column or a bar; false for a line, an area, a scatter or a candle.
+  ///
+  /// The switch has no `_` arm on purpose. It names every member explicitly, so a new member fails the build here,
+  /// where the decision has to be made, instead of silently answering `false` and drawing nothing.
+  internal static bool IsBarKind(Mark m) => m.Kind switch {
+    Column => true,
+    Bar => true,
+    Line => false,
+    Area => false,
+    Scatter => false,
+    // A candle is not a bar. A bar grows from the baseline, which is why a bar chart's axis must start at zero. A
+    // candle's body spans open→close and floats, and its axis must be free to zoom: a price that moves between 118 and
+    // 137 is not usefully drawn on a scale starting at 0. Answering `true` here would flatten every candle chart into a
+    // band at the top of the plot.
+    Candle => false,
+  };
+
+  /// The COLUMN/BAR series, in order — the ones that share each category slot.
+  internal static Mark[] BarsOf(Mark[] marks) { return marks.Where(m => IsBarKind(m)).ToArray(); }
+
+  /// A mark's position in a list, by (label, kind).
+  ///
+  /// One walk answers both the palette slot (`SlotOf`) and the sub-slot within the grouped bars (`ColumnIndex`). A mark
+  /// is a value with no id, so (label, kind) is its identity; defining that once keeps the two answers consistent.
+  internal static int IndexOf(Mark[] list, Mark m) {
+    var i = 0;
+    foreach (var x in list) {
+      if (x.Label == m.Label && x.Kind == m.Kind) { return i; }
+      i = i + 1;
+    }
+    return 0;
+  }
+
+  /// The largest value across every mark — the top of a shared value scale.
+  ///
+  /// One scale for every series, which is a correctness rule rather than a simplification. Two y-scales on one chart
+  /// is one of the most misleading things a charting library offers: it lets any two series be made to cross wherever
+  /// the author likes. Two measures of different magnitude belong in two charts.
+  internal static double MaxOf(Mark[] marks) {
+    var hi = 0.0;
+    foreach (var m in marks) {
+      // A candle's top is its high, not its close: the wick is drawn, so the wick has to fit.
+      //
+      // Nested rather than `m is CandleMark cm && cm.Highs.Length > 0`: a type test that binds has to be the whole
+      // condition of its `if`, so the emptiness guard cannot share the `&&`. The guard is required, because `Max()` on an
+      // empty array throws.
+      if (m is CandleMark cm) {
+        if (cm.Highs.Length > 0) {
+          var h = cm.Highs.Max();
+          if (h > hi) { hi = h; }
+        }
+      }
+      if (m.Values.Length > 0) {
+        var v = m.Values.Max();
+        if (v > hi) { hi = v; }
+      }
+    }
+    return hi;
+  }
+
+  /// Every series that is currently showing: the legend toggle as a filter, applied once.
+  ///
+  /// The arithmetic takes a mark list, not a list plus a question. Filter first, and every scale function is the
+  /// ordinary one over what is left (`MinOf(visible)`, `stacked ? MaxStackedOf(visible) : MaxOf(visible)`), rather
+  /// than a hidden-aware twin of each.
+  ///
+  /// For scale and geometry only, never for colour. A mark's palette slot is its position in the full list, so hiding
+  /// series 2 does not repaint series 3 to 8. `SlotOf` is always asked of `marks`, never of this.
+  internal static Mark[] VisibleOf(Mark[] marks, string[] hidden) {
+    return marks.Where(m => !LegendDef.IsHidden(hidden, m.Label)).ToArray();
+  }
+
+  /// The largest stack total: the top of the scale when the bar series are stacked rather than grouped.
+  ///
+  /// The scale must follow the stacking, or a stacked chart lies. Sizing the axis by `MaxOf` (the largest single value)
+  /// would leave stacks taller than the scale, so the top segments would run past the last gridline and off the plot,
+  /// and a reader checking a segment against the axis would read a number that is not there. The stack total is what
+  /// is drawn, so the stack total is what the axis measures.
+  ///
+  /// A line or area on the same chart is not stacked; it keeps its own peak, so it is folded in separately.
+  internal static double MaxStackedOf(Mark[] marks) {
+    var n = 0;
+    foreach (var m in marks) { if (m.Values.Length > n) { n = m.Values.Length; } }
+    var hi = 0.0;
+    var i = 0;
+    while (i < n) {
+      var sum = 0.0;
+      foreach (var m in marks) {
+        if (IsBarKind(m) && i < m.Values.Length) { sum = sum + m.Values[i]; }
+      }
+      if (sum > hi) { hi = sum; }
+      i = i + 1;
+    }
+    foreach (var m in marks) {
+      if (!IsBarKind(m) && m.Values.Length > 0) {
+        var v = m.Values.Max();
+        if (v > hi) { hi = v; }
+      }
+    }
+    return hi;
+  }
+
+  /// The stack TOTAL in one category — what a stacked chart's value label says, and what its accessible name reports.
+  internal static double StackTotal(Mark[] marks, int index) {
+    return marks.Where(m => IsBarKind(m) && index < m.Values.Length).Sum(m => m.Values[index]);
+  }
+
+  /// The numbers a mark contributes to the bottom of the scale. A candle's floor is its low (the wick is drawn, so the
+  /// wick has to fit); every other mark contributes its own values.
+  ///
+  /// A named helper rather than a conditional at the call site, because the branch needs the narrowed value
+  /// (`cm.Lows`), and a binding type test reads better as a statement than folded into a `?:`. `MaxOf` answers the same
+  /// question about highs.
+  internal static double[] FloorValuesOf(Mark m) {
+    if (m is CandleMark cm) { return cm.Lows; }
+    return m.Values;
+  }
+
+  /// The bottom of the scale: zero for anything that grows from a baseline, and the true minimum for a candle.
+  ///
+  /// A bar chart's baseline is always zero. Starting the axis at the data's minimum exaggerates small differences and
+  /// is the best-known way to lie with a chart, so this floor is not derived from the data.
+  ///
+  /// It is zero for a line too, unless the data goes below zero. A line chart may legitimately zoom (a stock price, a
+  /// temperature), but that is the author's call and it has a spelling: `Axis(min:)`. Deriving a zoom from "every mark
+  /// happens to be a line" would zoom charts nobody asked to zoom.
+  ///
+  /// A candle is the exception. A price between 118 and 137 drawn from zero is a band in the top eighth of the plot
+  /// with every session indistinguishable. Readers of price charts expect a zoomed axis, and the candle's body carries
+  /// the "how big" information a bar's height carries. So the floor lifts when candles are present, and it is the
+  /// lowest low.
+  internal static double MinOf(Mark[] marks) {
+    if (marks.OfType<CandleMark>().Any()) {
+      var lo = 0.0;
+      var first = true;
+      foreach (var m in marks) {
+        // The candle's LOW is its bottom; a moving-average line on the same chart contributes its own values.
+        foreach (var v in FloorValuesOf(m)) {
+          if (first || v < lo) { lo = v; first = false; }
+        }
+      }
+      return lo;
+    }
+    // ⭐ THE SAME RULE FOR EVERY NON-CANDLE MARK: the lowest value when it is below zero, and zero otherwise.
+    //
+    // A flat `0.0` whenever a bar or an area is present would draw a NEGATIVE value as a zero-height bar — silently, on
+    // a chart that otherwise looks right. This rule keeps what a zero floor protects: a floor of `min(0, …)` can only
+    // ever EXTEND the axis downward, never lift it above zero, so a bar is still read by its full length from zero and the chart still
+    // cannot exaggerate a small difference by cropping the baseline.
+    var lo2 = 0.0;
+    foreach (var m in marks) {
+      foreach (var v in m.Values) {
+        if (v < lo2) { lo2 = v; }
+      }
+    }
+    return lo2;
+  }
+
+  /// The positive part of one category's stack, and the negative part — the two halves a mixed-sign stack splits into.
+  ///
+  /// A stack with values on both sides of zero is two stacks sharing a baseline: the positives grow up from the zero
+  /// line and the negatives down from it. Sizing it by the NET (which is what `StackTotal` answers, and what the value
+  /// label and the axis measure) would draw one short bar and hide both halves.
+  internal static double StackPositive(Mark[] marks, int index) {
+    return marks.Where(m => IsBarKind(m) && index < m.Values.Length && m.Values[index] > 0.0)
+                .Sum(m => m.Values[index]);
+  }
+
+  internal static double StackNegative(Mark[] marks, int index) {
+    return marks.Where(m => IsBarKind(m) && index < m.Values.Length && m.Values[index] < 0.0)
+                .Sum(m => m.Values[index]);
+  }
+
+  /// The bottom of the scale, with the author's `Min` when they declared one.
+  ///
+  /// A declared floor is honoured for lines, scatters and candles, where zooming in is honest. With a column, bar or area
+  /// on the chart it can extend the axis below zero but never lift it above zero: those marks are read by their length
+  /// from zero, so cutting that length off changes what they say.
+  internal static double FloorOf(Mark[] marks, double? min) {
+    if (min == null) { return MinOf(marks); }
+    var declared = (double)min;
+    if (marks.OfType<CandleMark>().Any()) { return declared; }
+    if (marks.Any(m => IsBarKind(m) || m.Kind == MarkKind.Area)) { return declared < 0.0 ? declared : 0.0; }
+    return declared;
+  }
+
+  /// Is this chart horizontal? True as soon as any mark is a `Bar`.
+  ///
+  /// Orientation is a property of the marks, not a flag on the chart. A `Bar` and a `Column` describe the same numbers
+  /// along perpendicular axes, so a chart holding both has no single coordinate system to draw them in. Deriving it
+  /// from the marks leaves no separate flag to contradict them, and costs the author nothing: they wrote `Bar` because
+  /// they wanted bars.
+  internal static bool IsHorizontal(Mark[] marks) { return marks.Any(m => m.Kind == MarkKind.Bar); }
+
+  /// The palette, and the only place it is written down.
+  ///
+  /// Never cycled. Past eight series the answer is not a ninth hue (hues stop being distinguishable long before the
+  /// slots run out), so the tail shares the last slot and the chart is telling you to group or facet. That is what the
+  /// `_` arm says, and here a `_` is the right answer rather than a missing case: the domain is every int, and "past
+  /// the end" is a single, real answer.
+  ///
+  /// Both the chart marks and the pie use it, so they cannot disagree about a colour. A colour override is the caller's
+  /// business (a mark has one, a slice has one, and they are read at the call site), so this takes the slot and nothing
+  /// else.
+  internal static string PaletteSlot(int slot) => slot switch {
+    0 => "var(--colors-series1)",
+    1 => "var(--colors-series2)",
+    2 => "var(--colors-series3)",
+    3 => "var(--colors-series4)",
+    4 => "var(--colors-series5)",
+    5 => "var(--colors-series6)",
+    6 => "var(--colors-series7)",
+    _ => "var(--colors-series8)",
+  };
+
+  /// What a screen reader is told about one mark: "Revenue: £82,400".
+  ///
+  /// One definition for every drawn mark (`Columns`, `Bars`, `Dots` and the stacked pair). The two orientations of each
+  /// pair differ in every layout property, but the accessible name must not differ between them, and a difference here
+  /// would be invisible to everyone who can see the chart.
+  internal static string ValueLabel(Mark m, double v, AxisDef axis) { return $"{m.Label}: {AxisDef.Formatted(v, axis)}"; }
+
+  /// This mark's colour: its own override, or its slot in the fixed palette order.
+  internal static string ColorOf(Mark m, int slot) { return m.Color != null ? m.Color : PaletteSlot(slot); }
+}

@@ -1,0 +1,4 @@
+namespace Osysharp.Charts;
+
+/// A connected line through the values. The default mark: it is what a time series is.
+[AllowAnonymous] component Line(string label, double[] values, string? color = null, MarkKind kind = MarkKind.Line) : Mark;

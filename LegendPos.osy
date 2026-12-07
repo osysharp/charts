@@ -1,0 +1,7 @@
+namespace Osysharp.Charts;
+
+/// Where the legend sits, or that there is none.
+///
+/// `None` is a position, not a separate `show` flag: a boolean and a position would be two ways to say "no legend"
+/// that could silently disagree.
+public enum LegendPos { Top, Bottom, Left, Right, None }
